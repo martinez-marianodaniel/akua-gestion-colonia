@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}{{ kid.display_name }} · AKUA{% endblock %}
+{% block workspace %}
+<header class="topbar">
+  <a class="back" href="{{ url_for('kids.index', **filters.query()) }}">Volver al listado</a>
+  <span class="grow"></span>
+  {% if demo_mode %}<span class="pill">Datos de demostración</span>{% endif %}
+  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+</header>
+<div class="sheet">
+  <div class="sheet-inner">
+    <header class="identity card">
+      <div class="identity-photo">
+        <form class="photo-form" method="post" action="{{ url_for('records.upload_photo', person_id=kid.id) }}" enctype="multipart/form-data" data-drop data-vigilar>
+          {% include "kids/_hidden_filters.html" %}
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <div class="photo-frame">
+            {% if kid.has_photo %}
+            <button class="photo-zoom" type="button" data-ampliar="{{ url_for('media.portrait', person_id=kid.id, kind='legajo') }}" data-alt="{{ kid.photo_alt }}">
+              <img class="portrait" src="{{ url_for('media.portrait', person_id=kid.id, kind='legajo') }}" alt="{{ kid.photo_alt }}" width="128" height="128">
+            </button>
+            {% elif kid.avatar_file %}
+            <img class="portrait avatar-fallback" src="{{ url_for('static', filename='avatares/' ~ kid.avatar_file, v=app_version) }}" alt="Ilustración" width="128" height="128">
+            {% else %}
+            {% with frame="portrait-empty" %}{% include "kids/_no_photo.html" %}{% endwith %}
+            {% endif %}
+          </div>
+          <p class="photo-client-error field-error" role="alert" hidden></p>
+          <label class="btn btn-small photo-pick">
+            <span class="photo-pick-label" data-idle="{% if kid.has_photo %}Cambiar foto{% else %}Cargar foto{% endif %}">{% if kid.has_photo %}Cambiar foto{% else %}Cargar foto{% endif %}</span>
+            <input type="file" name="foto" accept="image/jpeg,image/png,image/webp">
+          </label>
+          <div class="photo-confirm" hidden>
+            <button class="btn btn-primary btn-small" type="submit">Usar esta foto</button>
+            <button class="btn btn-small" type="button" data-photo-cancel>Descartar</button>
+          </div>
+        </form>
+        {% if kid.photo_caption %}<p class="photo-note">{{ kid.photo_caption }}</p>{% endif %}
+        {% if kid.has_photo %}
+        <details class="quiet-action">
+          <summary>Quitar foto</summary>
+          <form method="post" action="{{ url_for('records.delete_photo', person_id=kid.id) }}">
+            {% include "kids/_hidden_filters.html" %}
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <label class="check"><input type="checkbox" name="confirmo" value="1" required> Confirmo</label>
+            <button class="btn btn-small" type="submit">Quitar</button>
+          </form>
+        </details>
+        {% endif %}
+      </div>
+      <div class="identity-copy">
+        <p class="legajo-kicker">Legajo {{ kid.id }}</p>
+        <h1>{{ kid.display_name }}</h1>
+        <p>{% if kid.age_label %}{{ kid.age_label }} · {% endif %}{{ kid.groups_label }}</p>
+        <div class="badges">
+          {% if kid.dni_incomplete %}<span class="badge badge-pendiente_revision">DNI incompleto</span>{% endif %}
+          {% if kid.record_status == "baja" %}<span class="badge badge-baja">{{ kid.record_label }}</span>{% endif %}
+          {% set shown = namespace(codes=[]) %}
+          {% for en in kid.enrollments %}
+          {% if en.status_code not in shown.codes %}
+          {% set count = kid.enrollments | selectattr('status_code', 'equalto', en.status_code) | list | length %}
+          <span class="badge badge-{{ en.status_code }}">{{ en.status_label }}{% if count > 1 %} · {{ count }}{% endif %}</span>
+          {% set shown.codes = shown.codes + [en.status_code] %}
+          {% endif %}
+          {% endfor %}
+          <span class="badge badge-{{ kid.medical_code }}">{{ 'Ficha recibida · Documento firmado' if kid.medical_code=='recibida' else 'Documento firmado pendiente' }}</span>
+          {% if kid.medical_content_label %}<span class="badge badge-{{ kid.medical_content_code }}">{{ kid.medical_content_label }}</span>{% endif %}
+        </div>
+        {% if kid.name_needs_review %}<p class="note">El Excel trajo «{{ kid.display_name }}». La separación del nombre y el apellido se corrige en Editar datos.</p>{% endif %}
+      </div>
+    </header>
+
+    {% if photo_error is defined and photo_error %}<p class="warn-box" role="alert">{{ photo_error }}</p>{% endif %}
+
+    {% for alert in group_warnings %}
+    <form method="post" action="{{ url_for('kids.keep_group',person_id=kid.id) }}" class="warn-box group-check">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="sello" value="{{ alert.stamp }}">
+      {% include 'kids/_hidden_filters.html' %}
+      <span><strong>Revisá el grupo · {{ alert.period }}</strong> · {{ alert.age }} años al inicio de temporada. Registrado {{ alert.current }} · Sugerido {{ alert.suggested }}.</span>
+      <a class="btn btn-small" href="{{ url_for('records.edit_enrollment',person_id=kid.id,enrollment_id=alert.id,**filters.query()) }}">Editar inscripción</a>
+      <button class="btn btn-small">Mantener grupo actual</button>
+    </form>
+    {% endfor %}
+    <nav class="tabs" role="tablist" data-initial="{{ initial_tab }}" aria-label="Secciones del legajo">
+      <a href="#datos" role="tab" id="tab-datos" aria-controls="datos" aria-selected="true" class="is-current">Datos personales</a>
+      <a href="#inscripciones" role="tab" id="tab-inscripciones" aria-controls="inscripciones" aria-selected="false" tabindex="-1">Inscripciones</a>
+      <a href="#pagos" role="tab" id="tab-pagos" aria-controls="pagos" aria-selected="false" tabindex="-1">Pagos</a>
+      <a href="#ficha" role="tab" id="tab-ficha" aria-controls="ficha" aria-selected="false" tabindex="-1">Ficha médica</a>
+      <a href="#documentos" role="tab" id="tab-documentos" aria-controls="documentos" aria-selected="false" tabindex="-1">Documentación</a>
+    </nav>
+
+    <div class="sheet-body">
+      <section id="datos" role="tabpanel" aria-labelledby="tab-datos" tabindex="0" class="tab-panel is-open">
+        {% include "kids/_tab_datos.html" %}
+      </section>
+      <section id="inscripciones" role="tabpanel" aria-labelledby="tab-inscripciones" tabindex="0" class="tab-panel" hidden>
+        {% include "kids/_tab_inscripciones.html" %}
+      </section>
+      <section id="pagos" role="tabpanel" aria-labelledby="tab-pagos" tabindex="0" class="tab-panel" hidden>
+        {% include "kids/_tab_pagos.html" %}
+      </section>
+      <section id="ficha" role="tabpanel" aria-labelledby="tab-ficha" tabindex="0" class="tab-panel" hidden>
+        {% include "kids/_tab_ficha.html" %}
+      </section>
+      <section id="documentos" role="tabpanel" aria-labelledby="tab-documentos" tabindex="0" class="tab-panel" hidden>
+        {% include "kids/_tab_documentos.html" %}
+      </section>
+    </div>
+  </div>
+</div>
+<dialog id="foto-ampliada">
+  <img alt="Fotografía ampliada">
+  <button class="btn" type="button" data-cerrar-foto>Cerrar</button>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/forms.js', v=app_version) }}" defer></script>
+{% endblock %}

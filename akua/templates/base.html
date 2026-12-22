@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es-AR" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AKUA{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css', v=app_version) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=app_version) }}">
+</head>
+<body>
+  <a class="skip" href="#contenido">Ir al contenido</a>
+  <div class="shell">
+    <div class="brandbar" aria-hidden="true"></div>
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('kids.index') }}">
+        <img src="{{ url_for('static', filename='marca-akua.png', v=app_version) }}" width="351" height="359" alt="">
+        <span class="brand-text">
+          <span class="brand-name">AKUA</span>
+          <span class="brand-sub">Gestión de Colonia</span>
+        </span>
+      </a>
+      <nav class="nav" aria-label="Secciones">
+        <a class="nav-link{% if request.blueprint not in ('transfer', 'access', 'responses') %} is-active{% endif %}" href="{{ url_for('kids.index') }}" {% if request.blueprint not in ('transfer', 'access', 'responses') %}aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+            <path d="M5 19.2c1.3-3.1 3.5-4.6 7-4.6s5.7 1.5 7 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+          <span class="nav-label">Chicos</span>
+        </a>
+        <a class="nav-link{% if request.path.startswith('/importar') %} is-active{% endif %}" href="{{ url_for('transfer.index') }}" {% if request.path.startswith('/importar') %}aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M12 4v10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+            <path d="M8 10.5 12 14.5 16 10.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+          <span class="nav-label">Importar</span>
+        </a>
+        <a class="nav-link{% if request.blueprint == 'responses' %} is-active{% endif %}" href="/formularios" title="Formularios"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="nav-label">Formularios</span></a>
+        <a class="nav-link{% if request.blueprint == 'access' %} is-active{% endif %}" href="/copias" title="Copias de seguridad"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8"/></svg><span class="nav-label">Copias</span></a>
+        {% if session.get('access') %}<form method="post" action="/bloquear"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="nav-link gate-lock" title="Bloquear"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg><span class="nav-label">Bloquear</span></button></form>{% endif %}
+      </nav>
+      <p class="side-season">{{ season_label }}</p>
+      <p class="side-foot">{{ environment_label }} · v{{ app_version }}</p>
+    </aside>
+    <div class="workspace" id="contenido">
+      {% if aviso %}<p class="banner" role="status">{{ aviso }}</p>{% endif %}
+      {% block workspace %}{% endblock %}
+    </div>
+  </div>
+  {% if session.get("access") %}<script src="/static/js/lock.js"></script>{% endif %}
+  {% if request.blueprint == "responses" or family %}<script src="{{ url_for('static',filename='js/responses.js',v=app_version) }}" defer></script>{% endif %}
+  {% if request.endpoint == "access.copies" %}<script src="{{ url_for('static',filename='js/copies.js',v=app_version) }}" defer></script>{% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

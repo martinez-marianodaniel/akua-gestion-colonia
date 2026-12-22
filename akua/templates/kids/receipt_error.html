@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Recibo · AKUA{% endblock %}
+{% block workspace %}
+<header class="topbar">
+  <a class="back" href="{{ url_for('kids.detail', person_id=person_id, inscripcion=enrollment_id) }}#pagos">Volver al legajo</a>
+</header>
+<div class="sheet">
+  <div class="sheet-inner">
+    <article class="card page-card">
+      <h1>No se pudo armar el PDF</h1>
+      <p class="lede">El pago quedó registrado. Podés volver a generar el recibo desde el historial, sin cargar el movimiento otra vez.</p>
+      <a class="btn btn-primary" href="{{ url_for('kids.detail', person_id=person_id, inscripcion=enrollment_id) }}#pagos">Volver a pagos</a>
+    </article>
+  </div>
+</div>
+{% endblock %}

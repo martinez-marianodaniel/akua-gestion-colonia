@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Documento · AKUA{% endblock %}
+{% block workspace %}
+<header class="topbar">
+  <a class="back" href="{{ url_for('kids.detail', person_id=person_id) }}">Volver al legajo</a>
+</header>
+<div class="sheet">
+  <div class="sheet-inner">
+    <article class="card page-card">
+      <h1>No se pudo armar el PDF</h1>
+      <p class="lede">El legajo no se modificó. Podés volver a intentar desde la misma pestaña.</p>
+      <a class="btn btn-primary" href="{{ url_for('kids.detail', person_id=person_id) }}">Volver al legajo</a>
+    </article>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% if short %}
+<p class="field-error">Escribí al menos dos letras o un DNI.</p>
+{% elif not adults %}
+<p class="quiet">No hay un tutor con ese dato.</p>
+{% else %}
+<ul class="tutor-results">
+  {% for adult in adults %}
+  <li>
+    <button type="button" data-usar-tutor data-id="{{ adult.id }}" data-name="{{ adult.full_name }}" data-dni="{{ adult.dni or '' }}">
+      Usar
+    </button>
+    <strong>{{ adult.full_name }}</strong>
+    <span class="quiet">{{ adult.phone_1 or "Sin teléfono" }}{% if adult.dni %} · {{ adult.dni }}{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

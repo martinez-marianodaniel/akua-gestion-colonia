@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from '_tools.html' import family_header %}
+{% block workspace %}
+{{ family_header(origin) }}
+<main class="safe-page">
+<h1>Invitación · {{ person.last_name }}, {{ person.first_name }}</h1>
+{% with pid=person.id %}{% include '_family.html' %}{% endwith %}
+</main>{% endblock %}

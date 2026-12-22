@@ -1,0 +1,190 @@
+<section aria-labelledby="pagos-titulo">
+  <h2 class="section-title" id="pagos-titulo">Pagos</h2>
+  {% if review_url %}<p class="note">Este chico tiene información de pagos importada pendiente de revisión. <a class="btn" href="{{ review_url }}">Revisar pagos importados</a></p>{% endif %}
+  <p class="lede">El importe acordado ya incluye todos los conceptos. Cada pago se descuenta de ese total.</p>
+  {% if kid.enrollments %}
+  {% set cuenta = kid.enrollments|selectattr('id', 'equalto', cuenta_id)|first %}
+  {% if kid.enrollments|length > 1 %}
+  <nav class="account-switch" aria-label="Inscripción de esta cuenta">
+    {% for en in kid.enrollments %}
+    <a href="{{ url_for('kids.detail', person_id=kid.id, inscripcion=en.id, **filters.query()) }}#pagos" {% if en.id == cuenta.id %}aria-current="true"{% endif %}>{{ en.period_label }} · {{ en.shift_label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  <article class="card enroll">
+    <header class="enroll-head">
+      <h3>{{ cuenta.period_label }}</h3>
+      <span class="badge badge-{{ cuenta.status_code }}">{{ cuenta.status_label }}</span>
+    </header>
+    {% if cuenta.modality == 'temporada' %}<p class="note">Temporada completa: una sola cuenta, aunque figure en los tres meses.</p>{% endif %}
+    <dl class="pay-facts">
+      <div><dt>Período</dt><dd>{{ cuenta.period_label }}</dd></div>
+      <div><dt>Grupo</dt><dd>{{ cuenta.group_label }}</dd></div>
+      <div><dt>Turno</dt><dd>{{ cuenta.shift_label }}</dd></div>
+      <div><dt>Modalidad</dt><dd>{{ cuenta.modality_label }}</dd></div>
+      <div><dt>Importe acordado</dt><dd class="money">{{ cuenta.agreed_label }}</dd></div>
+      <div><dt>Total abonado</dt><dd class="money">{{ cuenta.paid_label }}</dd></div>
+      <div><dt>Saldo pendiente</dt><dd class="money">{{ cuenta.balance_label }}</dd></div>
+    </dl>
+    {% if cuenta.balance_note %}<p class="note">{{ cuenta.balance_note }}</p>{% endif %}
+  </article>
+
+  {% set saldo = cuenta.balance_cents %}
+  {% set mostrar_form = payment_errors or saldo is none or saldo > 0 %}
+  <div class="pay-board">
+    {% if mostrar_form %}
+    <form class="card pay-form" method="post" action="{{ url_for('payments.create_payment', person_id=kid.id) }}" data-pago data-vigilar {% if saldo is not none %}data-saldo="{{ saldo }}"{% endif %}>
+      {% include "kids/_hidden_filters.html" %}
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="enrollment_id" value="{{ cuenta.id }}">
+      <input type="hidden" name="client_key" value="{{ payment_form.client_key }}">
+      <h3>Registrar un pago</h3>
+      <p class="pay-client-error field-error" data-pago-error role="alert" hidden></p>
+      {% if payment_errors.get('client_key') %}<p class="field-error" role="alert">{{ payment_errors.client_key }}</p>{% endif %}
+      <div class="form-grid compact">
+        <label class="field"><span class="field-line">Importe recibido <abbr class="req" title="Obligatorio">*</abbr></span>
+          <input name="amount" inputmode="decimal" autocomplete="off" required value="{{ payment_form.amount }}">
+          {% if payment_errors.get('amount') %}<span class="field-error">{{ payment_errors.amount }}</span>{% endif %}
+        </label>
+        <div class="field pay-fill">
+          {% if saldo and saldo > 0 %}
+          <button class="btn btn-small" type="button" data-completar-saldo="{{ saldo }}">Abonar saldo restante</button>
+          {% endif %}
+        </div>
+        <label class="field"><span class="field-line">Fecha <abbr class="req" title="Obligatorio">*</abbr></span>
+          <input name="paid_on" type="date" required value="{{ payment_form.paid_on }}">
+          {% if payment_errors.get('paid_on') %}<span class="field-error">{{ payment_errors.paid_on }}</span>{% endif %}
+        </label>
+        <label class="field"><span class="field-line">Medio <abbr class="req" title="Obligatorio">*</abbr></span>
+          <select name="method" required>
+            <option value="">Elegir</option>
+            <option value="efectivo" {% if payment_form.method == 'efectivo' %}selected{% endif %}>Efectivo</option>
+            <option value="mercado_pago" {% if payment_form.method == 'mercado_pago' %}selected{% endif %}>Mercado Pago</option>
+            <option value="debito" disabled>Débito (pendiente de confirmación)</option>
+          </select>
+          {% if payment_errors.get('method') %}<span class="field-error">{{ payment_errors.method }}</span>{% endif %}
+        </label>
+        <label class="field"><span class="field-line">Concepto <abbr class="req" title="Obligatorio">*</abbr></span>
+          <select name="concept" required>
+            <option value="">Elegir</option>
+            <option value="inscripcion" {% if payment_form.concept == 'inscripcion' %}selected{% endif %}>Inscripción</option>
+            <option value="sena" {% if payment_form.concept == 'sena' %}selected{% endif %}>Seña</option>
+            <option value="parcial" {% if payment_form.concept == 'parcial' %}selected{% endif %}>Pago parcial</option>
+            <option value="cuota" {% if payment_form.concept == 'cuota' %}selected{% endif %}>Cuota</option>
+            <option value="saldo" {% if payment_form.concept == 'saldo' %}selected{% endif %}>Cancelación de saldo</option>
+            <option value="otro" {% if payment_form.concept == 'otro' %}selected{% endif %}>Otro</option>
+          </select>
+          {% if payment_errors.get('concept') %}<span class="field-error">{{ payment_errors.concept }}</span>{% endif %}
+        </label>
+        <label class="field" data-concepto-otro {% if payment_form.concept != 'otro' %}hidden{% endif %}><span class="field-line">Descripción <abbr class="req" title="Obligatorio">*</abbr></span>
+          <input name="concept_detail" maxlength="120" value="{{ payment_form.concept_detail }}" autocomplete="off">
+          {% if payment_errors.get('concept_detail') %}<span class="field-error">{{ payment_errors.concept_detail }}</span>{% endif %}
+        </label>
+        <label class="field wide"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span>
+          <textarea name="notes" maxlength="500" rows="2">{{ payment_form.notes }}</textarea>
+          {% if payment_errors.get('notes') %}<span class="field-error">{{ payment_errors.notes }}</span>{% endif %}
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" name="emitir" value="1" {% if payment_form.emitir == '1' %}checked{% endif %}> Generar recibo</label>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Registrar pago</button>
+      </div>
+    </form>
+    {% elif saldo == 0 %}
+    <div class="card pay-settled">
+      <h3>Inscripción abonada</h3>
+      <p>No queda saldo en esta cuenta. Si se anula un pago y vuelve a haber saldo, el formulario aparece de nuevo.</p>
+    </div>
+    {% else %}
+    <div class="card pay-settled">
+      <h3>No se puede registrar otro pago</h3>
+      <p>Lo abonado supera el importe acordado. La anulación deja el movimiento en el historial y vuelve a calcular el saldo.</p>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3>Historial</h3>
+      <div class="ledger-wrap">
+        <table class="ledger">
+          <caption class="sr-only">Movimientos de {{ cuenta.period_label }}</caption>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Concepto</th>
+              <th>Medio</th>
+              <th class="num">Importe</th>
+              <th>Estado</th>
+              <th>Recibo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for mov in cuenta.movements %}
+            <tr class="{% if mov.voided %}is-void{% endif %}">
+              <td>{{ mov.date_label }}</td>
+              <td>{{ mov.concept_label }}{% if mov.notes %}<span class="reason">{{ mov.notes }}</span>{% endif %}</td>
+              <td>{{ mov.method_label }}</td>
+              <td class="num money">{{ mov.amount_label }}</td>
+              <td>
+                <span class="badge badge-{{ 'anulado' if mov.voided else 'confirmado' }}">{{ mov.status_label }}</span>
+                {% if mov.voided_label %}<span class="reason">{{ mov.voided_label }}</span>{% endif %}
+                {% if mov.void_reason %}<span class="reason">{{ mov.void_reason }}</span>{% endif %}
+              </td>
+              <td>{% if mov.receipt_number %}{{ mov.receipt_number }}{% else %}Sin recibo{% endif %}</td>
+              <td class="row-actions">
+                {% if mov.receipt_number %}
+                <a class="btn btn-small icon-btn" href="{{ url_for('payments.show_receipt', person_id=kid.id, payment_id=mov.id) }}" target="_blank" rel="noopener">{% include "kids/_icon_ver.html" %} Ver</a>
+                <a class="btn btn-small icon-btn" href="{{ url_for('payments.show_receipt', person_id=kid.id, payment_id=mov.id) }}" target="_blank" rel="noopener">{% include "kids/_icon_imprimir.html" %} Imprimir</a>
+                <a class="btn btn-small icon-btn" href="{{ url_for('payments.show_receipt', person_id=kid.id, payment_id=mov.id, descarga=1) }}">{% include "kids/_icon_guardar.html" %} Guardar</a>
+                {% else %}
+                <form method="post" action="{{ url_for('payments.create_receipt', person_id=kid.id, payment_id=mov.id) }}">
+                  {% include "kids/_hidden_filters.html" %}
+                  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+                  <button class="btn btn-small" type="submit">{% if mov.voided %}Generar recibo anulado{% else %}Generar recibo{% endif %}</button>
+                </form>
+                {% endif %}
+                {% if not mov.voided %}
+                <button class="btn btn-small btn-danger" type="button" data-anular
+                  data-payment-id="{{ mov.id }}"
+                  data-action="{{ url_for('payments.void_movement', person_id=kid.id, payment_id=mov.id) }}"
+                  data-importe="{{ mov.amount_label }}"
+                  data-concepto="{{ mov.concept_label }}"
+                  data-recibo="{{ mov.receipt_number or 'Sin recibo' }}"
+                  data-despues="{{ mov.void_balance_label }}"
+                  {% if void_form and void_form.payment_id == mov.id %}data-abierta data-motivo="{{ void_form.reason }}" data-error="{{ void_form.error }}"{% endif %}>Anular pago</button>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7">Todavía no hay movimientos.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <dialog id="anular-pago">
+    <form method="post" action="">
+      {% include "kids/_hidden_filters.html" %}
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="confirmo" value="1">
+      <h3>Anular pago</h3>
+      <p>Importe: <strong data-dlg-importe></strong></p>
+      <p>Concepto: <strong data-dlg-concepto></strong></p>
+      <p>Recibo: <strong data-dlg-recibo></strong></p>
+      <p>Saldo después de anular: <strong data-dlg-despues></strong></p>
+      <p class="note">Anular no devuelve el dinero. El movimiento deja de sumar y queda en el historial.</p>
+      <label class="field"><span class="field-line">Motivo <abbr class="req" title="Obligatorio">*</abbr></span>
+        <textarea name="void_reason" required maxlength="500" rows="3"></textarea>
+      </label>
+      <p class="field-error" data-dlg-error role="alert" hidden></p>
+      <div class="form-actions">
+        <button class="btn" type="button" data-cerrar-anular>Cancelar</button>
+        <button class="btn btn-danger" type="submit">Confirmar anulación</button>
+      </div>
+    </form>
+  </dialog>
+  {% else %}
+  <div class="empty"><p>Sin inscripción no hay cuenta para mostrar.</p></div>
+  {% endif %}
+</section>

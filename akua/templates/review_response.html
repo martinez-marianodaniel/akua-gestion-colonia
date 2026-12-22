@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% from '_tools.html' import family_header %}
+{% block workspace %}
+{{ family_header(origin) }}
+<main class="safe-page comparison">
+<div class="section-row"><h1>Revisar respuesta recibida</h1>
+<a href="{{ url_for('responses.index', desde=origin.id if origin else none) }}">Volver a formularios</a></div>
+{% if error or warning %}<p role="alert">{{ error or warning }}</p>{% endif %}
+{% if partial %}<p>Hay una revisión parcial. <a href="{{ url_for('responses.history',rid=rid,desde=origin.id if origin else none) }}">Ver historial</a></p>{% endif %}
+{% if person %}
+{% if origin and person.id != origin.id %}<p class="warn-box">Esta respuesta corresponde a otro legajo. Revisá el destinatario antes de confirmar.</p>{% endif %}
+<p>Legajo propuesto · <a href="/chicos/{{ person.id }}#ficha">{{ person.id }} · {{ person.last_name }}, {{ person.first_name }}</a> · DNI {{ person.dni or 'pendiente' }} · Nacimiento {{ person.birth_date.strftime('%d/%m/%Y') if person.birth_date else 'sin informar' }}</p>
+{% if current.delivery_status=='recibida' %}<p class="warn-box">Ya hay una ficha firmada. Revisá los cambios médicos desde el legajo.</p>{% endif %}
+{% elif not warning %}<form class="safe-card">{% if origin %}<input type="hidden" name="desde" value="{{ origin.id }}">{% endif %}<label>Sin coincidencia. Número de legajo para comparar *<input name="legajo" type="number" min="1" required></label><button class="btn">Comparar</button></form>{% endif %}
+{% if person and prefixes %}
+<form method="get" class="safe-card" data-targets>
+<input type="hidden" name="legajo" value="{{ person.id }}">
+{% if origin %}<input type="hidden" name="desde" value="{{ origin.id }}">{% endif %}
+<div class="section-row"><h2>Responsables</h2>
+<a data-manage href="{{ url_for('records.edit_kid',person_id=person.id,revision=rid,origen_ficha=origin.id if origin else none,tutor_adulto=request.args.get('tutor_adulto'),second_adulto=request.args.get('second_adulto'),_anchor='tutores-editar' ) }}">Gestionar tutores</a></div>
+{% for prefix in prefixes %}
+{% set meta=current[prefix+'meta'] %}
+<div class="adult-row">
+<label>{{ 'Respondió' if prefix=='tutor_' else 'Segundo responsable' }} · {{ data.get(prefix+'name') or 'Sin nombre' }}
+<select name="{{ prefix }}adulto">
+{% for link in person.guardian_links %}
+<option value="{{ link.guardian_id }}" {% if link.guardian_id==meta.id %}selected{% endif %}>Comparar con {{ link.guardian.full_name }} · {{ link.guardian.dni or 'Sin DNI' }}{{ ' · Principal' if link.is_primary }}</option>
+{% endfor %}
+<option value="nuevo" {% if not meta.id %}selected{% endif %}>Otro responsable · Crear vínculo nuevo</option></select></label>
+{% if meta.shared>1 %}<p class="warn-box">Tutor compartido con otros chicos. Sus datos afectan {{ meta.shared }} legajos. El parentesco corresponde solo a este chico.</p>{% endif %}
+{% if meta.different %}<p class="warn-box">La identidad declarada difiere de la registrada. Verificá el nombre y el DNI.</p>{% endif %}
+{% if meta.extend %}<p>Coincide el DNI del tutor. Verificá el nombre completo.</p>{% endif %}
+</div>
+{% endfor %}
+<div class="answer-line"><button class="btn">Actualizar comparación</button><span class="quiet">Si cambiás el adulto, actualizá la comparación antes de marcar sus datos.</span></div>
+</form>
+{% endif %}
+<form method="post" class="safe-card" data-review="{{ rid }}-{{ person.id if person else 0 }}">
+<input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="sello" value="{{ stamp }}">
+<input type="hidden" name="legajo" value="{{ person.id if person else '' }}">
+{% if person %}
+{% for prefix in prefixes %}
+{% set meta=current[prefix+'meta'] %}
+<div class="adult-row">
+<label>{{ 'Respuesta de' if prefix=='tutor_' else 'Segundo responsable' }} · {{ data.get(prefix+'name') or 'Sin nombre' }}
+<select name="{{ prefix }}modo" data-adult-mode="{{ prefix }}">
+<option value="">{{ 'Elegí cómo resolverlo si marcás sus datos' if meta.verify else 'Aplicar solo los campos que marque' }}</option>
+<option value="conservar">Conservar los datos actuales</option>
+{% if meta.id %}<option value="mismo">Verifiqué que es {{ current[prefix+'name'] }}. Corregir los datos marcados</option>
+{% else %}<option value="nuevo">Verifiqué al nuevo responsable. Vincular sin reemplazar a otro</option>{% endif %}
+<option value="pendiente">Dejar este adulto pendiente y aplicar el resto</option>
+</select></label>
+{% if meta.shared>1 %}<label><span><input type="checkbox" name="{{ prefix }}compartido" value="1"> Confirmo actualizar al adulto en sus {{ meta.shared }} legajos</span></label>{% endif %}
+</div>
+{% endfor %}
+<p>Verificá identidad y contacto. Una casilla vacía conserva el dato actual. Los DNI y las diferencias se marcan de a uno.</p>
+<div class="inbox-counts"><button type="button" class="btn" data-safe>Completar datos faltantes</button>
+<button type="button" class="btn" data-uncheck>Desmarcar todo</button></div>
+<p role="status" data-restored hidden></p>
+{% endif %}
+{% for title,rows in groups.items() %}
+{% set folded=loop.index>2 %}
+{% if folded %}<details><summary>{{ title }} · {{ rows|length }}</summary>{% else %}<section><h2>{{ title }} · {{ rows|length }}</h2>{% endif %}
+{% if rows and loop.index==4 %}<p>{{ rows|map(attribute='label')|join(', ') }}</p>
+{% elif rows %}
+<div class="answer-row"><strong>Campo</strong><strong>En AKUA</strong><strong>Respuesta</strong></div>
+{% for item in rows %}
+<div class="answer-row" data-comparison-row {% if item.locked and item.status in ['Conflicto','Solo formato'] %}data-locked-difference{% endif %}><span>{{ item.label }}<small class="{{ 'conflict' if item.status=='Conflicto' }}">{{ item.status }}{% if item.locked %} · Solo lectura{% endif %}</small></span>
+<span>{{ display(item.key,item.old) }}
+{% if person and not folded and not item.locked %}<button type="button" class="choice-keep" data-keep aria-pressed="true" aria-label="Conservar dato actual de {{ item.label }}">Conservar dato actual</button>{% endif %}</span>
+<span>{{ display(item.key,item.new) }}
+{% if person and not folded and not item.locked %}<label class="choice-use"><input name="campo" type="checkbox" value="{{ item.key }}" {% if item.safe %}data-safe-field{% endif %} data-version="{{ item.version }}" data-change="{{ 'new' if item.status=='Completar' else 'modify' }}" {% if item.key in choices %}checked{% endif %}> Utilizar dato recibido<span class="sr-only"> en {{ item.label }}</span></label>{% endif %}</span></div>
+{% endfor %}
+{% endif %}
+{% if folded %}</details>{% else %}</section>{% endif %}
+{% endfor %}
+{% if person %}<strong class="review-count" role="status" data-count></strong>{% endif %}
+<label><span><input type="checkbox" name="confirmo" required> Revisé la identidad del chico y de los adultos seleccionados, y comprobé la respuesta *</span></label>
+<div class="answer-line">{% if person %}<button class="btn btn-primary" name="accion" value="aplicar">Confirmar selección</button>
+<button class="btn" name="accion" value="conservar">Conservar todo</button>{% endif %}
+<button class="btn quiet-discard" name="accion" value="descartar">Descartar {{ 'lo pendiente' if partial else 'respuesta' }}</button>
+<a class="btn" href="{{ url_for('responses.index', desde=origin.id if origin else none) }}">Cancelar</a></div>
+</form></main>{% endblock %}

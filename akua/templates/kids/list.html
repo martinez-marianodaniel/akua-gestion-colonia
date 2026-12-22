@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Chicos · AKUA{% endblock %}
+{% block workspace %}
+<form class="finder" method="get" action="{{ url_for('kids.index') }}" role="search">
+  <header class="topbar">
+    <div class="search">
+      <div class="group-switch search-mode" role="group" aria-label="Dónde buscar">
+        <a class="chip{% if filters.buscar == 'chicos' %} is-on{% endif %}" href="{{ url_for('kids.index', **filters.query(buscar='chicos', pagina=1)) }}" {% if filters.buscar == 'chicos' %}aria-current="true"{% endif %}>Chicos</a>
+        <a class="chip{% if filters.buscar == 'tutores' %} is-on{% endif %}" href="{{ url_for('kids.index', **filters.query(buscar='tutores', pagina=1)) }}" {% if filters.buscar == 'tutores' %}aria-current="true"{% endif %}>Tutores</a>
+        <a class="chip{% if filters.buscar == 'todos' %} is-on{% endif %}" href="{{ url_for('kids.index', **filters.query(buscar='todos', pagina=1)) }}" {% if filters.buscar == 'todos' %}aria-current="true"{% endif %}>Todos</a>
+      </div>
+      <input type="hidden" name="buscar" value="{{ filters.buscar }}">
+      <label class="sr-only" for="q">{% if filters.buscar == 'tutores' %}Buscar tutor por nombre, DNI, teléfono o correo{% elif filters.buscar == 'todos' %}Buscar chico o tutor{% else %}Buscar chico por nombre, apellido, DNI o legajo{% endif %}</label>
+      <input id="q" name="q" type="search" value="{{ filters.q }}" placeholder="{% if filters.buscar == 'tutores' %}Nombre, DNI, teléfono o correo del tutor{% elif filters.buscar == 'todos' %}Chico o tutor{% else %}Nombre, apellido, DNI o legajo{% endif %}" autocomplete="off" enterkeyhint="search" aria-describedby="buscar-ayuda">
+      <p id="buscar-ayuda" class="sr-only">{% if filters.buscar == 'tutores' %}Busca tutores y muestra los legajos vinculados.{% elif filters.buscar == 'todos' %}Busca en el chico y en los tutores. El chico aparece antes que una coincidencia solo del tutor.{% else %}Busca por nombre, apellido, DNI o número de legajo.{% endif %} La tecla barra enfoca este campo.</p>
+      <button class="btn btn-primary" type="submit">Buscar</button>
+    </div>
+    <div class="top-actions">
+      <a class="btn btn-primary" href="{{ url_for('records.new_kid', **filters.query()) }}">Nuevo chico</a>
+      {% if demo_mode %}<span class="pill">Datos de demostración</span>{% endif %}
+      <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+    </div>
+  </header>
+  <div class="split">
+    <section class="roster" aria-labelledby="titulo-chicos">
+      <div class="roster-head">
+        <div>
+          <h1 id="titulo-chicos">Chicos</h1>
+          <p class="hint">Clic para la vista rápida. Enter abre el legajo.</p>
+        </div>
+        <p class="count">{{ roster.total_label }}</p>
+      </div>
+      <div class="group-switch" role="group" aria-label="Grupo de edad">
+        <a class="chip{% if not filters.grupo %} is-on{% endif %}" href="{{ url_for('kids.index', **filters.query(grupo='', pagina=1)) }}" {% if not filters.grupo %}aria-current="true"{% endif %}>Todos</a>
+        {% for code, label in roster.groups %}
+        <a class="chip{% if filters.grupo == code %} is-on{% endif %}" href="{{ url_for('kids.index', **filters.query(grupo=code, pagina=1)) }}" {% if filters.grupo == code %}aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </div>
+      <input type="hidden" name="grupo" value="{{ filters.grupo }}">
+      {% if filters.situacion %}<input type="hidden" name="situacion" value="{{ filters.situacion }}">{% endif %}
+      <div class="filters">
+        <label class="field">Período
+          <select name="periodo" data-auto>
+            <option value="">Todos</option>
+            {% for code, label in roster.periods %}
+            <option value="{{ code }}" {% if filters.periodo == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">Turno
+          <select name="turno" data-auto>
+            <option value="">Todos</option>
+            {% for code, label in roster.shift_options %}
+            <option value="{{ code }}" {% if filters.turno == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">Ficha médica
+          <select name="ficha" data-auto>
+            <option value="">Todas</option>
+            {% for code, label in roster.ficha_options %}
+            <option value="{{ code }}" {% if filters.ficha == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">Estado
+          <select name="estado" data-auto>
+            <option value="">Todos</option>
+            {% for code, label in roster.status_options %}
+            <option value="{{ code }}" {% if filters.estado == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% if filters.situacion == "baja" %}
+        <a class="btn" href="{{ url_for('kids.index', **filters.query(situacion='', pagina=1)) }}">Ver activos</a>
+        {% else %}
+        <a class="btn" href="{{ url_for('kids.index', **filters.query(situacion='baja', pagina=1)) }}">Ver dados de baja</a>
+        {% endif %}
+        {% if filters.situacion == "incompleto" %}
+        <a class="btn" href="{{ url_for('kids.index', **filters.query(situacion='', pagina=1)) }}">Ver todos</a>
+        {% else %}
+        <a class="btn" href="{{ url_for('kids.index', **filters.query(situacion='incompleto', pagina=1)) }}">Ver sin DNI</a>
+        {% endif %}
+        <a class="btn" href="{{ url_for('transfer.export_book', **filters.query()) }}">Exportar esta lista</a>
+        {% if filters.active and roster.total %}
+        <a class="btn" href="{{ url_for('kids.index') }}">Limpiar</a>
+        {% elif not filters.active %}
+        <span class="btn is-disabled">Limpiar</span>
+        {% endif %}
+      </div>
+      {% if roster.total == 0 %}
+      <div class="empty">
+        {% if filters.active %}
+        <p>Ningún chico coincide con la búsqueda.</p>
+        <a class="btn btn-primary" href="{{ url_for('kids.index') }}">Limpiar filtros</a>
+        {% else %}
+        <h2>Todavía no hay chicos registrados.</h2>
+        <p>Podés importar el Excel que usa actualmente el club, o cargar un chico a mano.</p>
+        <p class="form-actions">
+          <a class="btn btn-primary" href="{{ url_for('transfer.index') }}">Importar Excel</a>
+          <a class="btn" href="{{ url_for('records.new_kid') }}">Nuevo chico</a>
+        </p>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="list-head" aria-hidden="true">
+        <span></span>
+        <span>Nombre</span>
+        <span>Grupo</span>
+        <span>Período y turno</span>
+        <span>Estado</span>
+      </div>
+      <div class="list-scroll" id="listado">
+        {% for row in roster.rows %}
+        <article class="kid-row{% if roster.selected and roster.selected.id == row.id %} is-selected{% endif %}">
+          <a class="kid-hit" href="{{ url_for('kids.detail', person_id=row.id, **filters.query()) }}" data-panel="{{ url_for('kids.panel', person_id=row.id) }}" data-id="{{ row.id }}" {% if roster.selected and roster.selected.id == row.id %}aria-current="true"{% endif %}>
+            {% if row.has_photo %}
+            <img class="avatar" src="{{ url_for('media.portrait', person_id=row.id, kind='mini') }}" alt="{{ row.photo_alt }}" width="48" height="48" loading="lazy">
+            {% elif row.avatar_file %}
+            <img class="avatar" src="{{ url_for('static', filename='avatares/' ~ row.avatar_file, v=app_version) }}" alt="Ilustración" width="48" height="48" loading="lazy">
+            {% else %}
+            {% include "kids/_no_photo.html" %}
+            {% endif %}
+            <span class="who">
+              <span class="name">{{ row.display_name }}</span>
+              <span class="dni">{{ row.dni_label }}</span>
+              {% if row.match_hint %}<span class="match-hint">{{ row.match_hint }}</span>{% endif %}
+            </span>
+            <span class="col-group">
+              {% for group in row.groups %}<span class="badge badge-grupo">{{ group }}</span>{% endfor %}
+            </span>
+            <span class="col-schedule">
+              {% for line in row.lines %}<span>{{ line }}</span>{% endfor %}
+            </span>
+            <span class="states">
+              {% if row.record_status == "baja" %}<span class="badge badge-baja">De baja</span>{% endif %}
+              {% for badge in row.payment_badges %}
+              <span class="badge badge-{{ badge.code }}">{{ badge.label }}</span>
+              {% endfor %}
+              <span class="badge badge-{{ row.medical_badge.code }}">{{ 'Ficha recibida' if row.medical_badge.code=='recibida' else 'Firma pendiente' }}</span>
+            </span>
+          </a>
+        </article>
+        {% endfor %}
+      </div>
+      <nav class="pager" aria-label="Paginación">
+        <p>Mostrando {{ roster.start }}–{{ roster.end }} de {{ roster.total }}</p>
+        <div class="pager-actions">
+          {% if roster.page > 1 %}
+          <a class="btn" href="{{ url_for('kids.index', **filters.query(pagina=roster.page - 1)) }}">Anterior</a>
+          {% else %}
+          <span class="btn is-disabled">Anterior</span>
+          {% endif %}
+          <span>Página <strong>{{ roster.page }}</strong> de {{ roster.pages }}</span>
+          {% if roster.page < roster.pages %}
+          <a class="btn" href="{{ url_for('kids.index', **filters.query(pagina=roster.page + 1)) }}">Siguiente</a>
+          {% else %}
+          <span class="btn is-disabled">Siguiente</span>
+          {% endif %}
+        </div>
+      </nav>
+      {% endif %}
+    </section>
+    <aside class="preview" id="vista-rapida" aria-label="Vista rápida">
+      {% if roster.selected %}
+        {% with kid=roster.selected %}
+          {% include "kids/_panel.html" %}
+        {% endwith %}
+      {% else %}
+        {% if filters.active %}
+        <p class="panel-empty">Sin resultados para mostrar.</p>
+        {% else %}
+        <p class="panel-empty">Cuando cargues un chico, la vista rápida aparece acá.</p>
+        {% endif %}
+      {% endif %}
+    </aside>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/list.js', v=app_version) }}" defer></script>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}No se pudo guardar · AKUA{% endblock %}
+{% block workspace %}
+<header class="topbar">
+  <a class="back" href="{{ url_for('kids.index') }}">Volver al listado</a>
+  <span class="grow"></span>
+  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+</header>
+<div class="sheet">
+  <div class="card missing">
+    <h1>{{ message }}</h1>
+    <p>No se modificó ningún dato.</p>
+    <a class="btn btn-primary" href="{{ url_for('kids.index') }}">Ir a chicos</a>
+  </div>
+</div>
+{% endblock %}

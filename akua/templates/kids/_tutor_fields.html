@@ -1,0 +1,63 @@
+<input type="hidden" name="{{ prefix }}guardian_id" value="{{ current.get(prefix ~ 'guardian_id', '') }}">
+<label class="field">
+  <span class="field-line">Nombre y apellido <abbr class="req" title="Obligatorio si agregás un tutor">*</abbr></span>
+  <input name="{{ prefix }}name" maxlength="120" value="{{ current.get(prefix ~ 'name', '') }}" autocomplete="off">
+  {% if field_errors is defined and field_errors.get(prefix ~ 'name') %}
+  <span class="field-error">{{ field_errors.get(prefix ~ 'name') }}</span>
+  {% elif errors is defined and errors.get(prefix ~ 'name') %}
+  <span class="field-error">{{ errors.get(prefix ~ 'name') }}</span>
+  {% endif %}
+</label>
+<label class="field">
+  <span class="field-line">Parentesco <abbr class="req" title="Obligatorio si agregás un tutor">*</abbr></span>
+  <select name="{{ prefix }}kinship">
+    <option value="">Elegir</option>
+    {% for code, label in kinship_options %}
+    <option value="{{ code }}" {% if current.get(prefix ~ 'kinship') == code %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  {% if field_errors is defined and field_errors.get(prefix ~ 'kinship') %}
+  <span class="field-error">{{ field_errors.get(prefix ~ 'kinship') }}</span>
+  {% elif errors is defined and errors.get(prefix ~ 'kinship') %}
+  <span class="field-error">{{ errors.get(prefix ~ 'kinship') }}</span>
+  {% endif %}
+</label>
+<label class="field">
+  <span class="field-line">DNI <span class="opt">(opcional)</span></span>
+  <input name="{{ prefix }}dni" inputmode="numeric" maxlength="16" value="{{ current.get(prefix ~ 'dni', '') }}" autocomplete="off">
+  {% if field_errors is defined and field_errors.get(prefix ~ 'dni') %}
+  <span class="field-error">{{ field_errors.get(prefix ~ 'dni') }}</span>
+  {% elif errors is defined and errors.get(prefix ~ 'dni') %}
+  <span class="field-error">{{ errors.get(prefix ~ 'dni') }}</span>
+  {% endif %}
+</label>
+<label class="field">
+  <span class="field-line">Ocupación u oficio <span class="opt">(opcional)</span></span>
+  <input name="{{ prefix }}occupation" maxlength="80" value="{{ current.get(prefix ~ 'occupation', '') }}" autocomplete="off">
+</label>
+<label class="field">
+  <span class="field-line">Teléfono <span class="opt">(opcional)</span></span>
+  <input name="{{ prefix }}phone" maxlength="40" value="{{ current.get(prefix ~ 'phone', '') }}" autocomplete="off">
+</label>
+<label class="field">
+  <span class="field-line">Otro teléfono <span class="opt">(opcional)</span></span>
+  <input name="{{ prefix }}phone_2" maxlength="40" value="{{ current.get(prefix ~ 'phone_2', '') }}" autocomplete="off">
+</label>
+<label class="field">
+  <span class="field-line">Correo <span class="opt">(opcional)</span></span>
+  <input name="{{ prefix }}email" type="email" maxlength="120" value="{{ current.get(prefix ~ 'email', '') }}" autocomplete="off">
+  {% if field_errors is defined and field_errors.get(prefix ~ 'email') %}
+  <span class="field-error">{{ field_errors.get(prefix ~ 'email') }}</span>
+  {% elif errors is defined and errors.get(prefix ~ 'email') %}
+  <span class="field-error">{{ errors.get(prefix ~ 'email') }}</span>
+  {% endif %}
+</label>
+<label class="check wide">
+  <input type="checkbox" name="{{ prefix }}primary" value="1" {% if current.get(prefix ~ 'primary') == '1' %}checked{% endif %}>
+  Contacto principal
+  {% if field_errors is defined and field_errors.get(prefix ~ 'primary') %}
+  <span class="field-error">{{ field_errors.get(prefix ~ 'primary') }}</span>
+  {% elif errors is defined and errors.get(prefix ~ 'primary') %}
+  <span class="field-error">{{ errors.get(prefix ~ 'primary') }}</span>
+  {% endif %}
+</label>

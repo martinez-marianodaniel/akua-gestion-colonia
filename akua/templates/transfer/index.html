@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Importar Excel · AKUA{% endblock %}
+{% block workspace %}
+<header class="topbar">
+  <a class="back" href="{{ url_for('kids.index') }}">Volver al listado</a>
+  <span class="grow"></span>
+  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+</header>
+<div class="sheet">
+  <div class="sheet-inner">
+    <section class="card page-card">
+      <h1>Importar Excel</h1>
+      <p class="lede">Elegí el archivo de inscripciones del club. AKUA lo lee y no lo modifica.</p>
+      {% if notice %}<p class="banner" role="status">{{ notice }}</p>{% endif %}
+      {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+      <form method="post" action="{{ url_for('transfer.upload') }}" enctype="multipart/form-data" data-import-wait="Analizando Excel">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <div class="excel-drop" data-excel>
+          <p>Arrastrá el archivo o elegilo en esta computadora.</p>
+          <p class="excel-name" data-excel-name hidden></p>
+          <p class="field-error" data-excel-error hidden role="alert"></p>
+          <label class="btn btn-primary">
+            <span data-excel-label>Elegir archivo</span>
+            <input type="file" name="archivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          </label>
+          <button class="btn" type="reset" data-excel-clear hidden>Descartar</button>
+        </div>
+        <div class="form-actions">
+          <a class="btn" href="{{ url_for('transfer.finance') }}">Revisar pagos importados</a>
+          <button class="btn btn-primary" type="submit" data-excel-go disabled>Analizar Excel</button>
+        </div>
+      </form>
+    </section>
+    <details class="card page-card">
+      <summary>Importaciones anteriores</summary>
+      {% if batches %}
+      <ul class="family-list">
+        {% for batch in batches %}
+        <li>
+          {% if batch.status == 'aplicado' %}
+          <a href="{{ url_for('transfer.result', batch_id=batch.id) }}">{{ batch.filename }}</a>
+          {% else %}
+          <a href="{{ url_for('transfer.preview', batch_id=batch.id) }}">{{ batch.filename }}</a>
+          {% endif %}
+          <span class="quiet">{{ status_labels.get(batch.status, batch.status) }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="note">Todavía no hay importaciones.</p>
+      {% endif %}
+    </details>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/import.js', v=app_version) }}" defer></script>
+{% endblock %}

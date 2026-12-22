@@ -1,0 +1,14 @@
+<ol class="steps" aria-label="Pasos del alta">
+  <li class="{% if step == 1 %}is-current{% else %}is-done{% endif %}" {% if step == 1 %}aria-current="step"{% endif %}>
+    <span class="step-num">1</span>
+    {% if step == 2 and edit_url %}
+    <a href="{{ edit_url }}">Datos personales y familia</a>
+    {% else %}
+    <span>Datos personales y familia</span>
+    {% endif %}
+  </li>
+  <li class="{% if step == 2 %}is-current{% else %}is-pending{% endif %}" {% if step == 2 %}aria-current="step"{% endif %}>
+    <span class="step-num">2</span>
+    <span>Inscripción</span>
+  </li>
+</ol>

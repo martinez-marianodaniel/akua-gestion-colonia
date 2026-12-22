@@ -1,0 +1,32 @@
+{% macro header(href='/', title='Volver al listado') %}
+<header class="topbar">
+  <a class="back" href="{{ href }}">{{ title }}</a><span class="grow"></span>
+  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+</header>
+{% endmacro %}
+
+{% macro picker(ext, label, submit, action, name="archivo") %}
+<div class="excel-drop" data-excel data-ext="{{ ext }}">
+  <p>{{ label }} *</p>
+  <p class="excel-name" data-excel-name hidden></p><p class="field-error" data-excel-error hidden role="alert"></p>
+  <label class="btn"><span data-excel-label>Elegir archivo</span>
+    <input type="file" name="{{ name }}" accept=".{{ ext }}" required></label>
+  <button class="btn" type="button" data-excel-clear hidden>Descartar</button>
+</div>
+<button class="btn btn-primary" type="submit" name="accion" value="{{ action }}" data-excel-go disabled>{{ submit }}</button>
+{% endmacro %}
+
+{% macro search(connected) %}
+<form method="post" action="/formularios/google" data-google>
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <button class="btn btn-primary" name="accion" value="buscar" {% if not connected %}disabled title="Conectá Google en Formularios"{% endif %}>Buscar respuestas nuevas</button>
+</form>
+{% endmacro %}
+
+{% macro family_header(origin, inbox=false) %}
+  {% if origin %}
+    {{ header(url_for('kids.detail', person_id=origin.id, _anchor='ficha'),
+              'Volver a la ficha médica de ' ~ origin.first_name ~ ' ' ~ origin.last_name) }}
+  {% elif inbox %}{{ header() }}
+  {% else %}{{ header(url_for('responses.index'), 'Volver a formularios') }}{% endif %}
+{% endmacro %}

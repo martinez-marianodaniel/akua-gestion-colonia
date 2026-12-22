@@ -1,0 +1,5 @@
+[project]
+name = "akua-gestion-colonia"
+version = "1.0.4"
+description = "AKUA Gestión de Colonia: administración local de la colonia de verano"
+requires-python = ">=3.11"

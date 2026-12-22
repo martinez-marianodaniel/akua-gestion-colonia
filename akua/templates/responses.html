@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% from '_tools.html' import family_header, picker, search with context %}
+{% block title %}Formularios · AKUA{% endblock %}
+{% block workspace %}
+{{ family_header(origin, true) }}
+<main class="safe-page" data-inbox-url="{{ url_for('responses.index', desde=origin.id if origin else none) }}">
+  <div class="section-row"><div><h1>Formularios de familias</h1>
+    <p class="quiet">{{ season_label }} · Última consulta correcta · {{ checked or 'Sin consultas' }}</p></div>
+    {{ search(connected) }}
+  </div>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if message %}<p class="banner" role="status">{{ message }}</p>{% endif %}
+  <p data-result {% if job.busy %}data-busy{% endif %} role="{{ 'alert' if job.error else 'status' }}">{{ job.message }}</p>
+  {% if not connected %}<p class="quiet">Google desconectado. Configurá la lectura o cargá un CSV en la sección siguiente.</p>{% endif %}
+  <details class="safe-card settings" id="configurar" {% if error or request.form.get('accion')=='configurar' %}open{% endif %}>
+    <summary>Configuración de temporada, conexión y alternativa CSV</summary>
+    {% if not official %}<strong>Usá un formulario de prueba y datos ficticios. Seguí los pasos de formularios/GUIA-GOOGLE.md.</strong>{% endif %}
+    <div class="safe-grid">
+      <form class="setup-fields" method="post" {% if connected %}action="/formularios/google" data-google{% endif %}>
+        <h2>Formulario de {{ season_label }}</h2>
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <label>Enlace para responder · vaciá para desactivar<input type="url" name="url" value="{{ cfg.url }}" placeholder="https://docs.google.com/forms/d/e/…/viewform"></label>
+        <label>ID de edición · opcional para CSV<input name="form_id" value="{{ cfg.id }}" placeholder="Entre /d/ y /edit"></label>
+        {% if official %}<label><span><input type="checkbox" name="aprobado"> AKUA aprobó el formulario y el tratamiento de datos *</span></label>{% endif %}
+        {% if connected %}
+        <label><span><input type="checkbox" name="cambio" required> Verifiqué ambos valores y autorizo usar la cuenta actual para este formulario.</span></label>
+        <button class="btn" name="accion" value="cambiar">Verificar y cambiar formulario</button>
+        {% else %}<button class="btn" name="accion" value="configurar">Guardar enlace</button>{% endif %}
+      </form>
+      <form class="setup-fields" method="post" action="/formularios/google" data-google enctype="multipart/form-data">
+        <h2>Lectura desde Google</h2>
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        {% if connected %}
+        <p>Cuenta conectada · Solo lectura. Desconectar elimina la autorización de esta PC. Revocar también retira el permiso en Google.</p>
+        <button class="btn" name="accion" value="desconectar">Desconectar</button>
+        <button class="btn" name="accion" value="revocar">Revocar en Google</button>
+        {% elif cfg.id %}
+        <label><span><input type="checkbox" name="aprobado" required> {{ 'AKUA autorizó esta cuenta y la lectura del formulario' if official else 'Tengo permiso para leer este formulario de prueba' }} *</span></label>
+        {{ picker('json','Cliente OAuth de escritorio','Autorizar en Google','conectar') }}
+        {% else %}<p>En Windows, guardá el enlace y el ID de la hoja privada Configuración AKUA. Después elegí el JSON del cliente de escritorio.</p>{% endif %}
+      </form>
+      <form class="setup-fields" method="post" enctype="multipart/form-data">
+        <h2>Respuestas sin conexión</h2>
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        {{ picker('csv','Respuestas CSV en UTF-8','Revisar respuestas','csv') }}
+      </form>
+    </div>
+  </details>
+  {% set states={'preparada':'Preparadas','enviada':'Envío informado','pendiente':'Pendientes','conflicto':'Con conflictos','aplicada':'Incorporadas','conservada':'Sin cambios','descartada':'Descartadas','sustituida':'Sustituidas'} %}
+  <section class="safe-card inbox">
+    <div class="section-row">
+      <h2>Bandeja</h2>
+      <label><input type="search" placeholder="Nombre o legajo" aria-label="Buscar en la bandeja" data-query></label>
+      <label><select data-state aria-label="Estado"><option value="">Todos los estados</option>
+      {% for key,label in states.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="inbox-counts">
+      {% for key,label in states.items() if key not in ['descartada','sustituida'] %}
+      <button class="btn btn-small" data-filter="{{ key }}">{{ label }} · {{ (items|selectattr('conflict')|list|length) if key=='conflicto' else (items|selectattr('state','equalto',key)|list|length) }}</button>
+      {% endfor %}
+    </div>
+    <div>
+    {% for item in items %}
+    <div class="inbox-row" data-row="{{ item.state }}" data-conflict="{{ 1 if item.conflict else 0 }}" data-name="{{ item.name }} {{ item.pid or '' }}">
+      <div><strong>{{ item.name }}</strong>{% if origin and origin.id == item.pid %} · Legajo de origen{% endif %}<p class="quiet">{{ item.origin }} · {{ item.date or 'Sin fecha' }}{% if item.origin!='AKUA' %} UTC{% endif %}</p></div>
+      <span>{{ {'enviada':'Envío informado','aplicada':'Incorporada'}.get(item.state,item.state|capitalize) }}{% if item.conflict %} · Conflicto{% endif %}</span>
+      <div class="inbox-counts">
+        {% if item.pid %}<a class="btn btn-small" href="/chicos/{{ item.pid }}#ficha">Legajo {{ item.pid }}</a>{% endif %}
+        {% if item.state=='pendiente' %}<a class="btn btn-primary btn-small" href="{{ url_for('responses.review', rid=item.id, desde=origin.id if origin else none) }}">Revisar respuesta</a>
+        {% elif item.id %}<a class="btn btn-small" href="{{ url_for('responses.history', rid=item.id, desde=origin.id if origin else none) }}">Historial</a>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    <p class="quiet" data-empty {% if items %}hidden{% endif %}>Sin invitaciones ni respuestas para mostrar.</p>
+    </div>
+  </section>
+</main>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/import.js',v=app_version) }}" defer></script>{% endblock %}

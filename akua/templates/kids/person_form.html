@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}{% if editing %}Editar {{ kid.display_name }}{% else %}Nuevo chico{% endif %} · AKUA{% endblock %}
+{% block workspace %}
+<header class="topbar">
+  {% if editing and request.values.get("revision")|int %}
+  <a class="back" href="{{ url_for('responses.review',rid=request.values.get('revision')|int,desde=(request.values.get('origen_ficha')|int or none),legajo=person.id,tutor_adulto=adult_targets.get('tutor_adulto'),second_adulto=adult_targets.get('second_adulto')) }}">Volver a la respuesta</a>
+  {% elif editing and request.values.get("origen_ficha")|int==person.id %}
+  <a class="back" href="{{ url_for('kids.detail',person_id=person.id,_anchor='ficha') }}">Volver a la ficha médica</a>
+  {% elif editing %}
+  <a class="back" href="{{ url_for('kids.detail', person_id=person.id, **filters.query()) }}">Volver al legajo</a>
+  {% else %}
+  <a class="back" href="{{ url_for('kids.index', **filters.query()) }}">Volver al listado</a>
+  {% endif %}
+  <span class="grow"></span>
+  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+</header>
+<div class="sheet">
+  <div class="sheet-inner">
+    <form id="datos-personales" class="card page-card" method="post" {% if not editing %}enctype="multipart/form-data"{% endif %} data-vigilar action="{% if editing %}{{ url_for('records.save_kid', person_id=person.id) }}{% else %}{{ url_for('records.create_kid') }}{% endif %}">
+      {% include "kids/_hidden_filters.html" %}
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <h1>{% if editing %}Editar datos{% else %}Nuevo chico{% endif %}</h1>
+      {% if not editing %}
+      {% with step=1, edit_url=None %}{% include "kids/_steps.html" %}{% endwith %}
+      {% endif %}
+      <p class="lede">El teléfono y el correo se cargan en la familia.</p>
+      {% if duplicates %}
+      <div class="warn-box" role="status">
+        <p>Hay posibles duplicados. No se fusionan solos. Revisá el legajo o guardá igual si es otra persona.</p>
+        <ul>
+          {% for item in duplicates %}
+          <li><a href="{{ url_for('kids.detail', person_id=item.id) }}">{{ item.display_name }}</a> — {{ item.reason }}</li>
+          {% endfor %}
+        </ul>
+        {% if not editing %}<p>Si habías elegido una foto, volvé a elegirla antes de guardar.</p>{% endif %}
+      </div>
+      {% endif %}
+      {% if tutor_matches %}
+      <div class="warn-box" role="status">
+        <p>Hay un tutor parecido. No se vincula solo. Podés guardarlo como otro adulto o cancelar y vincular el existente.</p>
+        <ul>
+          {% for item in tutor_matches %}
+          <li>{{ item.full_name }}{% if item.dni_label %} — DNI {{ item.dni_label }}{% elif item.phone %} — {{ item.phone }}{% endif %} — {{ item.reason }}
+            {% if item.dni %}<button class="btn btn-small" name="vincular_dni" value="{{ item.dni }}" type="submit">Vincular este tutor</button>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      <div class="alta-grid{% if editing %} is-single{% endif %}">
+        <div class="form-grid compact">
+          <label class="field"><span class="field-line">Nombre <abbr class="req" title="Obligatorio">*</abbr></span>
+            <input name="first_name" required maxlength="80" value="{{ values.first_name }}" autocomplete="off">
+            {% if errors.get('first_name') %}<span class="field-error">{{ errors.get('first_name') }}</span>{% endif %}
+          </label>
+          <label class="field"><span class="field-line">Apellido <abbr class="req" title="Obligatorio">*</abbr></span>
+            <input name="last_name" required maxlength="80" value="{{ values.last_name }}" autocomplete="off">
+            {% if errors.get('last_name') %}<span class="field-error">{{ errors.get('last_name') }}</span>{% endif %}
+          </label>
+          <label class="field"><span class="field-line">DNI {% if not editing or (person and person.dni) %}<abbr class="req" title="Obligatorio">*</abbr>{% elif editing %}<span class="opt">(incompleto)</span>{% endif %}</span>
+            <input name="dni" inputmode="numeric" maxlength="16" value="{{ values.dni }}" {% if not editing or (person and person.dni) %}required{% endif %} autocomplete="off">
+            {% if errors.get('dni') %}<span class="field-error">{{ errors.get('dni') }}</span>{% endif %}
+          </label>
+          <label class="field"><span class="field-line">Nacimiento <span class="opt">(opcional)</span></span>
+            <input name="birth_date" type="date" value="{{ values.birth_date }}">
+            {% if errors.get('birth_date') %}<span class="field-error">{{ errors.get('birth_date') }}</span>{% endif %}
+          </label>
+          <label class="field wide"><span class="field-line">Domicilio <span class="opt">(opcional)</span></span>
+            <input name="address" maxlength="160" value="{{ values.address }}" autocomplete="off">
+            {% if errors.get('address') %}<span class="field-error">{{ errors.get('address') }}</span>{% endif %}
+          </label>
+          <label class="field wide"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span>
+            <textarea name="notes" maxlength="2000" rows="3">{{ values.notes }}</textarea>
+            {% if errors.get('notes') %}<span class="field-error">{{ errors.get('notes') }}</span>{% endif %}
+          </label>
+          <label class="field"><span class="field-line">Ilustración <span class="opt">(opcional)</span></span>
+            <select name="avatar_choice" data-ilustracion-elegir>
+              <option value="" {% if not values.avatar_choice %}selected{% endif %}>Sugerida por el nombre</option>
+              <option value="chico" {% if values.avatar_choice == 'chico' %}selected{% endif %}>Chico</option>
+              <option value="chica" {% if values.avatar_choice == 'chica' %}selected{% endif %}>Chica</option>
+              <option value="neutro" {% if values.avatar_choice == 'neutro' %}selected{% endif %}>Neutro</option>
+            </select>
+          </label>
+          <p class="quiet">Es solo el dibujo del listado cuando no hay fotografía. No es un dato de sexo ni de género.</p>
+          {% if editing %}
+          <img class="avatar" data-ilustracion src="{{ url_for('static', filename='avatares/' ~ ilustracion('ninguna', values.avatar_choice, values.first_name), v=app_version) }}" alt="Ilustración" width="48" height="48">
+          {% endif %}
+        </div>
+        {% if not editing %}
+        <div class="photo-side" data-drop>
+          <div class="photo-frame">
+            <img class="portrait avatar-fallback" data-ilustracion src="{{ url_for('static', filename='avatares/' ~ ilustracion('ninguna', values.avatar_choice, values.first_name), v=app_version) }}" alt="Ilustración" width="128" height="128">
+          </div>
+          <p class="photo-client-error field-error" role="alert" hidden></p>
+          <label class="btn btn-small photo-pick">
+            <span class="photo-pick-label" data-idle="Cargar foto">Cargar foto</span>
+            <input id="foto" type="file" name="foto" accept="image/jpeg,image/png,image/webp">
+          </label>
+          <div class="photo-confirm" hidden>
+            <button class="btn btn-small" type="button" data-photo-cancel>Descartar</button>
+          </div>
+          <p class="quiet">JPG, PNG o WEBP. Se guarda al confirmar el alta.</p>
+          {% if errors.get('foto') %}<p class="field-error">{{ errors.get('foto') }}</p>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      {% if not editing %}
+      <section class="family-block" id="tutores-alta">
+        <h2>Familia</h2>
+        <div data-tutor-list>
+          {% for block in tutor_blocks %}
+          <div class="tutor-block" data-tutor-block>
+            <div class="form-grid compact">
+              {% with prefix=block.prefix, current=block %}
+                {% include "kids/_tutor_fields.html" %}
+              {% endwith %}
+            </div>
+            <button class="btn btn-small" type="button" data-quitar-tutor {% if loop.first %}hidden{% endif %}>Quitar</button>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="form-actions">
+          <button class="btn" type="button" data-agregar-tutor>+ Agregar otro tutor</button>
+        </div>
+        <div class="tutor-search">
+          <label class="field">
+            <span class="field-line">Vincular un tutor ya cargado <span class="opt">(opcional)</span></span>
+            <input type="search" data-buscar-tutor maxlength="80" placeholder="Nombre o DNI" autocomplete="off">
+          </label>
+          <button class="btn" type="button" data-buscar-tutor-btn>Buscar</button>
+          <div data-tutor-resultados></div>
+        </div>
+      </section>
+      {% endif %}
+
+      <div class="form-actions">
+        {% if not editing %}
+        <button class="btn btn-primary btn-emphasis" name="despues" value="inscribir" type="submit">Guardar e inscribir</button>
+        <button class="btn" type="submit">Guardar</button>
+        {% else %}
+        <button class="btn btn-primary" type="submit">Guardar cambios</button>
+        {% endif %}
+        {% if editing %}
+        <a class="btn" href="{{ url_for('kids.detail', person_id=person.id, **filters.query()) }}">Cancelar</a>
+        {% else %}
+        <a class="btn" href="{{ url_for('kids.index', **filters.query()) }}">Cancelar</a>
+        {% endif %}
+        {% if duplicates or tutor_matches %}
+        <button class="btn" name="confirmar_duplicado" value="1" type="submit">Guardar igual</button>
+        {% if not editing %}
+        <button class="btn" name="despues" value="inscribir_ok" type="submit">Guardar igual e inscribir</button>
+        {% endif %}
+        {% endif %}
+      </div>
+    </form>
+
+    {% if editing %}
+    <section class="card page-card" aria-labelledby="tutores-editar">
+      <h2 id="tutores-editar">Tutores</h2>
+      <p class="help">Un mismo tutor puede vincularse a varios chicos, por ejemplo hermanos. Cambiar el nombre o el teléfono lo actualiza en todos.</p>
+      {% for tutor in kid.guardians %}
+      <form class="tutor-edit" method="post" action="{{ url_for('records.save_tutor', person_id=person.id, guardian_id=tutor.id) }}" data-vigilar>
+        {% include "kids/_hidden_filters.html" %}
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        {% if tutor.shared_with %}
+        <label class="check"><input type="checkbox" name="compartido" value="1"> Confirmo actualizar los datos compartidos en todos los legajos</label>
+        <p class="warn-box">Este tutor también está en {{ tutor.shared_with|join(", ") }}. El nombre y los teléfonos se actualizan en todos. El parentesco es solo de este chico.</p>
+        {% endif %}
+        {% set ns = namespace(current={
+          "tutor_name": tutor.full_name,
+          "tutor_kinship": tutor.kinship,
+          "tutor_occupation": tutor.occupation,
+          "tutor_phone": tutor.phone_1 if tutor.phone_1 != "Sin informar" else "",
+          "tutor_phone_2": tutor.phone_2 or "",
+          "tutor_email": tutor.email,
+          "tutor_dni": tutor.dni_label,
+          "tutor_primary": "1" if tutor.is_primary else ""
+        }) %}
+        <div class="form-grid">
+          {% with prefix="tutor_", current=ns.current, field_errors=tutor_errors if tutor_error_id is defined and tutor_error_id == tutor.id else {} %}
+            {% include "kids/_tutor_fields.html" %}
+          {% endwith %}
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Guardar tutor</button>
+        </div>
+      </form>
+      <form method="post" action="{{ url_for('records.unlink_tutor', person_id=person.id, guardian_id=tutor.id) }}">
+        {% include "kids/_hidden_filters.html" %}
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <label class="check"><input type="checkbox" name="confirmo" value="1" required> Desvincular de este chico</label>
+        <button class="btn" type="submit">Desvincular</button>
+      </form>
+      {% else %}
+      <p>Sin tutor cargado.</p>
+      {% endfor %}
+
+      <h3>Agregar tutor</h3>
+      {% if tutor_matches %}
+      <div class="warn-box" role="status">
+        <p>Ya hay un tutor parecido. Podés vincularlo abajo o crear uno nuevo igual.</p>
+        <ul>
+          {% for item in tutor_matches %}
+          <li>{{ item.full_name }} — {{ item.reason }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      <form method="post" action="{{ url_for('records.add_tutor', person_id=person.id) }}" data-vigilar>
+        {% include "kids/_hidden_filters.html" %}
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <div class="form-grid">
+          {% with prefix="tutor_", current=tutor_values if tutor_values is defined else {}, field_errors=tutor_errors if tutor_errors is defined else {} %}
+            {% include "kids/_tutor_fields.html" %}
+          {% endwith %}
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Agregar tutor</button>
+          {% if tutor_matches %}
+          <button class="btn" name="confirmar_tutor" value="1" type="submit">Crear igual</button>
+          {% endif %}
+        </div>
+      </form>
+
+      <h3>Vincular un tutor existente</h3>
+      <form class="filters" method="get" action="{{ url_for('records.edit_kid', person_id=person.id) }}">
+        {% include "kids/_hidden_filters.html" %}
+        <label class="field">Buscar por nombre
+          <input name="tutor" value="{{ tutor_query if tutor_query is defined else '' }}" maxlength="80">
+        </label>
+        <button class="btn" type="submit">Buscar</button>
+      </form>
+      {% if tutor_short is defined and tutor_short %}<p class="field-error">Escribí al menos dos letras.</p>{% endif %}
+      {% if tutor_found is defined %}
+        {% for adult in tutor_found %}
+        <form class="link-row" method="post" action="{{ url_for('records.link_tutor', person_id=person.id) }}">
+          {% include "kids/_hidden_filters.html" %}
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="guardian_id" value="{{ adult.id }}">
+          <strong>{{ adult.full_name }}</strong>
+          <span class="quiet">{{ adult.phone_1 or "Sin informar" }}</span>
+          <label class="field">Parentesco
+            <select name="tutor_kinship" required>
+              {% for code, label in kinship_options %}
+              <option value="{{ code }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button class="btn btn-primary" type="submit">Vincular</button>
+        </form>
+        {% endfor %}
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="application/json" id="nombres-ilustracion">{{ nombres_ilustracion|tojson }}</script>
+<script src="{{ url_for('static', filename='js/forms.js', v=app_version) }}" defer></script>
+{% endblock %}

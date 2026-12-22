@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% from '_tools.html' import header %}
+{% block title %}Copias de seguridad · AKUA{% endblock %}
+{% block workspace %}
+{{ header() }}
+<main class="safe-page">
+<h1>Copias de seguridad</h1>
+{% if message %}<p class="banner" role="status">{{ message }}</p>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<section class="card backup-status">
+  <h2>Última copia verificada al crearla</h2>
+  {% if last %}<p>{{ last.date }} · {{ last.dest }}</p>{% endif %}
+  {% if not last or last.old %}<p class="note">Sin respaldo reciente. Al terminar el día, guardá una copia en otro disco.</p>{% endif %}
+</section>
+{% if not desktop %}<p class="quiet">Modo navegador · El selector local muestra carpetas y archivos .akua de esta PC. En escritorio se abre el diálogo de Windows.</p>{% endif %}
+<div class="safe-grid">
+<form method="post" class="safe-card">
+  <h2>Crear una copia</h2>
+  <p class="quiet">Incluye legajos, pagos, respuestas, historial y adjuntos. Guardá la clave aparte. La vas a necesitar para recuperar la copia.</p>
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <label>Destino en otro disco *<input readonly name="ruta" placeholder="Sin carpeta seleccionada"></label>
+  <button class="btn" type="button" data-elegir="carpeta">Elegir carpeta</button>
+  <label>Clave de respaldo *<input type="password" minlength="12" required name="secreto" autocomplete="new-password" placeholder="12 caracteres o más · distinta de la de acceso"></label>
+  <label>Repetí la clave *<input type="password" required name="repetir" autocomplete="new-password"></label>
+  <button class="btn btn-primary" name="accion" value="crear" disabled>Crear y verificar</button>
+</form>
+<form method="post" class="safe-card">
+  <h2>Verificar o recuperar</h2>
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <label>Archivo de respaldo *<input readonly name="ruta" value="{{ verified }}" placeholder="Sin archivo seleccionado"></label>
+  <button class="btn" type="button" data-elegir="archivo">Elegir copia .akua</button>
+  <label>Clave de respaldo *<input type="password" name="secreto" required autocomplete="off"></label>
+  <button class="btn btn-primary" name="accion" value="verificar" {% if not verified %}disabled{% endif %}>Verificar sin modificar datos</button>
+  {% if verified %}
+  <details data-restore><summary>Restaurar la copia verificada</summary>
+    <p>Volvé a ingresar la clave del respaldo arriba. Se reemplazarán los datos y se bloqueará la sesión. Se guarda la carpeta anterior y conservás tu contraseña de acceso. Volvé a autorizar Google si lo usás.</p>
+    <label>Contraseña de acceso *<input type="password" name="actual" autocomplete="off"></label>
+    <label>Escribí RESTAURAR *<input name="confirmar" autocomplete="off"></label>
+    <button class="btn btn-danger" name="accion" value="restaurar">Restaurar y bloquear</button>
+  </details>
+  {% else %}<p class="quiet">Después de verificar se habilitará la restauración con confirmación.</p>{% endif %}
+</form>
+</div>
+<p data-picker-error role="alert" hidden></p>
+{% if not desktop %}
+<dialog id="local-files" class="file-dialog">
+  <h2>Elegir ubicación</h2><p data-location></p>
+  <div class="form-actions"><button class="btn" data-up>Subir</button><button class="btn btn-primary" data-directory>Usar esta carpeta</button><button class="btn" data-cancel>Cancelar</button></div>
+  <div data-options></div>
+</dialog>
+{% endif %}
+</main>
+{% endblock %}

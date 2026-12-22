@@ -1,0 +1,73 @@
+{% from '_tools.html' import search with context %}
+<section class="card family-form" data-status-url="{{ url_for('responses.status', desde=pid) }}">
+  <div class="section-row">
+    <h3>Formulario para la familia</h3>
+    <span class="pill" data-invitation {% if not family.invite %}hidden{% endif %}>{% if family.invite and family.invite.sent_at %}Envío informado · {{ family.invite.sent_at }}{% elif family.invite %}Preparada · {{ family.invite.prepared_at or 'Fecha anterior sin registrar' }}{% else %}Invitación sin preparar{% endif %}</span>
+  </div>
+  <p class="quiet" {% if not family.replies %}hidden{% endif %}>Respuesta de la familia · <strong data-reply>{{ family.reply_label }}</strong>. La firma se registra por separado.</p>
+  {% if not kid %}<div class="form-actions" data-reviews>
+    {% for reply in family.replies if reply.state == 'pendiente' %}
+      <a class="btn btn-primary" href="{{ url_for('responses.review', rid=reply.id, desde=pid) }}">Revisar respuesta recibida</a>
+    {% endfor %}
+  </div>{% endif %}
+  {% set compact=family.replies|selectattr('state','in',['aplicada','conservada'])|list %}
+  {% if compact %}<details class="quiet-action" data-resend><summary>Consultar destinatario o reenviar formulario</summary>{% endif %}
+  <a class="manage-contact" href="{{ url_for('records.edit_kid',person_id=pid,origen_ficha=pid,_anchor='tutores-editar') }}">Gestionar tutores</a>
+  {% if family.link or compact %}
+  <form action="{{ url_for('responses.contact', pid=pid) }}" method="post" data-contact
+        data-prepare="{{ url_for('responses.invite', pid=pid) }}" data-return="{{ url_for('kids.detail', person_id=pid, _anchor='ficha') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="sello" value="{{ family.stamp }}">
+    <input type="hidden" name="codigo" value="{{ family.invite.code if family.invite else '' }}">
+    {% if family.contacts %}
+    <div class="recipient">
+      <label class="field">Tutor y teléfono
+        <select name="contacto">
+        {% for c in family.contacts %}
+          <option value="{{ c.key }}" data-phone="{{ c.phone }}" data-raw="{{ c.raw or '' }}" data-email="{{ c.email }}">
+            {{ c.name }}{% if c.primary %} · Principal{% endif %}{% if c.alt %} · Alternativo{% endif %}
+          </option>
+        {% endfor %}
+        </select>
+      </label>
+      <p>WhatsApp <strong data-phone-label></strong></p><p>Correo <strong data-email-label></strong></p>
+    </div>
+    <p class="quiet" data-contact-hint></p>
+    {% else %}<p>Sin tutor vinculado · Correo y celular sin informar. Agregalo en Datos personales → Gestionar tutores para habilitar WhatsApp y Gmail.</p>{% endif %}
+    {% if family.link %}
+    <div class="form-actions">
+      <button class="btn btn-primary" name="accion" value="whatsapp" disabled>Enviar por WhatsApp</button>
+      <button class="btn" name="accion" value="gmail" disabled>Enviar por Gmail</button>
+      <button class="btn" type="button" data-copy>Copiar mensaje y enlace</button>
+    </div>
+    <p class="quiet">Se abre un borrador. Verificá el destinatario y enviá el mensaje en la otra ventana.</p>
+    <details class="quiet-action" data-body {% if not family.body %}hidden{% endif %}><summary>Ver mensaje</summary><textarea readonly rows="5">{{ family.body }}</textarea></details>
+    {% if family.contacts %}
+    <details class="quiet-action" data-confirm {% if not family.body %}hidden{% endif %}><summary>Registrar envío</summary>
+      <label><input name="confirmo" type="checkbox" value="1"> Confirmo que envié el mensaje al contacto seleccionado</label>
+      <button class="btn btn-small" name="accion" value="informar">Informar envío</button>
+    </details>
+    {% endif %}
+    {% endif %}
+  </form>
+  {% endif %}
+  {% if compact %}</details>{% endif %}
+  {% if not family.connected %}
+  <p class="quiet">{% if not family.link %}Podés usar la ficha en papel y configurar el envío digital más adelante.{% else %}Podés enviar el enlace. Para recibir respuestas, conectá Google o importá el CSV.{% endif %}</p>
+  {% endif %}
+  <div class="form-actions">
+    {% if not family.body %}
+    <form method="post" action="{{ url_for('responses.invite', pid=pid) }}" data-manual>
+      <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="volver" value="1">
+      <button class="btn btn-small">Preparar formulario</button>
+    </form>
+    {% endif %}
+    {% if family.connected %}{{ search(true) }}{% endif %}
+    <a class="btn" href="{{ url_for('responses.index', desde=pid, _anchor='configurar' if not family.connected else none) }}">{{ 'Abrir bandeja' if family.connected else 'Configurar Google o importar CSV' }}</a>
+    {% if not family.connected and family.replies %}<a class="btn" href="{{ url_for('responses.index', desde=pid) }}">Abrir bandeja</a>{% endif %}
+    {% for reply in family.replies if reply.state != 'pendiente' %}
+      {% if loop.first %}<a class="btn" href="{{ url_for('responses.history', rid=reply.id, desde=pid) }}">Historial de la respuesta</a>{% endif %}
+    {% endfor %}
+  </div>
+  <p role="status" data-result></p>
+</section>

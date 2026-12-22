@@ -1,0 +1,41 @@
+<section aria-labelledby="inscripciones-titulo">
+  <div class="section-row">
+    <h2 class="section-title" id="inscripciones-titulo">Inscripciones</h2>
+    <a class="btn btn-primary" href="{{ url_for('records.new_enrollment', person_id=kid.id, **filters.query()) }}">Nueva inscripción</a>
+  </div>
+  <p class="lede">El total lo acuerda la operadora con la familia. El sistema no calcula promociones ni recargos.</p>
+  {% for item in kid.pending_imports or [] %}
+  <div class="warn-box">
+    <p>Inscripción pendiente de completar: {{ item.group }} · {{ item.period }} · {{ item.shift }}. El Excel lo informó y todavía no es una inscripción confirmada.</p>
+    <p class="form-actions">
+      <a class="btn btn-primary" href="{{ url_for('records.new_enrollment', person_id=kid.id, **filters.query()) }}">Completar inscripción</a>
+      <a class="btn" href="{{ url_for('transfer.preview', batch_id=item.batch_id, vista='revision') }}">Resolver en la importación</a>
+    </p>
+  </div>
+  {% endfor %}
+  {% if kid.enrollments %}
+  <div class="enroll-grid">
+    {% for en in kid.enrollments %}
+    <article class="card enroll">
+      <header class="enroll-head">
+        <h3>{{ en.period_label }}</h3>
+        <span class="badge badge-{{ en.status_code }}">{{ en.status_label }}</span>
+      </header>
+      <p class="enroll-sub">Grupo {{ en.group_label }} · {{ en.modality_label }} · {{ en.shift_label }}</p>
+      {% if en.dates_label %}<p class="quiet">Fechas: {{ en.dates_label }}</p>{% else %}<p class="quiet">Sin fechas particulares.</p>{% endif %}
+      {% if en.date_note %}<p class="warn-box">{{ en.date_note }}</p>{% endif %}
+      {% if en.notes %}<p class="callout">{{ en.notes }}</p>{% endif %}
+      <dl class="facts">
+        <dt>Total acordado</dt><dd class="money">{{ en.agreed_label }}</dd>
+        <dt>Cobrado</dt><dd class="money">{{ en.paid_label }}</dd>
+        <dt>Saldo</dt><dd class="money">{{ en.balance_label }}</dd>
+      </dl>
+      {% if en.balance_note %}<p class="note">{{ en.balance_note }}</p>{% endif %}
+      <p class="form-actions"><a class="btn" href="{{ url_for('records.edit_enrollment', person_id=kid.id, enrollment_id=en.id, **filters.query()) }}">Editar inscripción</a></p>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty"><p>Todavía no hay inscripciones.</p></div>
+  {% endif %}
+</section>

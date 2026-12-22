@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/static/favicon.svg">
+<title>Acceso · AKUA</title>
+<script src="/static/js/theme.js"></script>
+<link rel="stylesheet" href="/static/css/tokens.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<body class="gate">
+<form method="post" class="safe-card">
+<img src="/static/marca-akua.png" alt="AKUA" width="82">
+<p>{{ environment_label }} · {{ season_label }} · v{{ app_version }}</p>
+<h1>{{ 'Creá tu contraseña' if first else 'Ingresá a AKUA' }}</h1>
+<input type="hidden" name="csrf" value="{{ csrf_token }}">
+{% if first %}<p>Usá 12 caracteres o más. Guardala en un lugar seguro. No hay recuperación por correo.</p>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<label>Contraseña *<input autofocus required type="password" name="clave" {% if first %}minlength="12"{% endif %} autocomplete="{{ 'new-password' if first else 'current-password' }}"></label>
+{% if first %}<label>Repetí la contraseña *<input required type="password" name="repetir" minlength="12" autocomplete="new-password"></label>{% endif %}
+<button>{{ 'Crear e ingresar' if first else 'Ingresar' }}</button>
+</form></body></html>

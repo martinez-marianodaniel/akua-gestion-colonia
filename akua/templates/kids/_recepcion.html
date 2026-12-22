@@ -1,0 +1,76 @@
+{% if document_error %}<p class="warn-box" role="alert">{{ document_error }}</p>{% endif %}
+{% if health.sheet_review %}<p class="note">{{ health.sheet_review }}</p>{% endif %}
+{% if health.reception_review %}<p class="note">{{ health.reception_review }}</p>{% endif %}
+{% if received %}
+<div class="card signature-summary"><strong>Documento firmado recibido · {{ health.values.recorded_label }}</strong>
+<p>{{ health.values.reception_kind_label }} · Firmante
+{% for adult in kid.guardians if adult.id|string==health.values.signer_id %}{{ adult.full_name }}{% else %}sin informar{% endfor %}</p>
+{% if health.values.support_document_id %}
+<a class="btn btn-small" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=health.values.support_document_id) }}" target="_blank" rel="noopener">Ver documento asociado</a>{% endif %}
+</div>
+{% endif %}
+<details class="quiet-action reception" id="registrar-ficha" {% if document_error %}open{% endif %}>
+<summary>{{ 'Actualizar recepción' if received else 'Registrar ficha firmada' }}</summary>
+<form class="card" method="post" action="{{ url_for('clinic.confirm_health_reception', person_id=kid.id) }}" enctype="multipart/form-data">
+  {% include "kids/_hidden_filters.html" %}
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="season_id" value="{{ health.values.season_id }}">
+  <input type="hidden" name="kind" value="ficha_firmada">
+  <fieldset class="choice-set" data-archivo>
+    <legend>¿Cómo se recibió la ficha?</legend>
+    {% for code,title in [('papel','Original firmado en papel'),('digital','Copia digital firmada'),('existente','Documento ya incorporado en AKUA')] %}
+    <label class="check"><input type="radio" name="modo" value="{{ code }}" {% if request.form.get('modo','papel')==code %}checked{% endif %}> {{ title }}</label>
+    {% endfor %}
+  </fieldset>
+  <label class="field">Fecha de recepción *
+    <input name="recorded_on" type="date" value="{{ request.form.get('recorded_on') or health.values.recorded_on or today }}" required>
+  </label>
+  <div id="archivo-nuevo">
+    <div class="drop-zone doc-pick" data-doc-drop>
+      <p class="doc-client-error field-error" data-doc-error role="alert" hidden></p>
+      <p class="doc-chosen" data-doc-name>Ningún archivo elegido</p>
+      <p class="quiet" data-doc-meta hidden></p>
+      <p class="quiet">Arrastrá la copia o elegila. <span data-file-hint>En papel la copia es opcional.</span></p>
+      <div class="doc-actions">
+        <label class="btn btn-small">
+          <span data-doc-pick>Elegir archivo</span>
+          <input class="file-native" type="file" name="archivo" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+        </label>
+        <button class="btn btn-small" type="button" data-doc-discard hidden>Descartar</button>
+      </div>
+    </div>
+  </div>
+  <div id="archivo-existente" hidden>
+    {% if health.signed_copies %}
+    <label class="field"><span class="field-line">Ficha firmada vigente de esta temporada</span>
+      <select name="document_id">
+        <option value="">Elegir</option>
+        {% for copy_id, label in health.signed_copies %}
+        <option value="{{ copy_id }}" {% if request.form.get('document_id')==copy_id|string %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <ul class="document-links">
+      {% for copy_id, label in health.signed_copies %}
+      <li><a href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=copy_id) }}" target="_blank" rel="noopener">Ver {{ label }}</a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="note">No hay una ficha firmada vigente de esta temporada para seleccionar.</p>
+    {% endif %}
+  </div>
+  <label class="field"><span class="field-line">Adulto firmante <span class="opt">(si se conoce)</span></span>
+    <select name="signer_id">
+      <option value="">Sin informar o sin cambiar</option>
+      {% for adult in kid.guardians %}
+      <option value="{{ adult.id }}" {% if request.form.get('signer_id',health.values.signer_id) == adult.id|string %}selected{% endif %}>{{ adult.full_name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <p class="quiet">Esta constancia administrativa no acredita la autenticidad de la firma ni certifica aptitud médica.</p>
+  <label class="check"><input type="checkbox" name="confirmo_recepcion" value="1" required> Verifiqué que corresponde a {{ kid.display_name }}, a {{ health.season_name }} y que tiene la firma requerida.</label>
+  <div class="form-actions">
+    <button class="btn btn-primary" name="accion" value="confirmar">Confirmar recepción</button>
+    <button class="btn" name="accion" value="guardar" formnovalidate>Incorporar archivo sin confirmar recepción</button>
+  </div>
+</form></details>

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Resultado de la importación · AKUA{% endblock %}
+{% block workspace %}
+<header class="topbar">
+  <a class="back" href="{{ url_for('kids.index') }}">Ver chicos</a>
+  <span class="grow"></span>
+  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+</header>
+<div class="sheet">
+  <div class="sheet-inner import-review">
+    <section class="card page-card">
+      {% if result.error or batch.status == 'fallido' %}
+      <h1>Importación no realizada</h1>
+      <p class="field-error" role="alert">No se aplicó ningún cambio. {{ result.error or "La base quedó como estaba." }}</p>
+      {% elif not result.resolved and (result.pending or 0) > 0 and (result.created_people or 0) == 0 and (result.updated_people or 0) == 0 and (result.created_enrollments or 0) == 0 %}
+      <h1>Importación no realizada</h1>
+      <p class="lede">Quedan decisiones pendientes. Revisá el legajo, el turno y la modalidad de cada fila antes de aplicar.</p>
+      {% elif batch.status == 'parcial' or (result.pending or 0) > 0 %}
+      <h1>Importación completada con pendientes</h1>
+      <p class="lede">Los registros aprobados ya están en AKUA. Lo pendiente se puede resolver después, sin volver a cargar el archivo.</p>
+      {% elif batch.status == 'incompatible' %}
+      <h1>Importación no realizada</h1>
+      {% else %}
+      <h1>Importación completada</h1>
+      {% if (result.created_people or 0) == 0 and (result.updated_people or 0) == 0 and (result.created_enrollments or 0) == 0 %}
+      <p class="lede">No se crearon legajos ni inscripciones nuevas.</p>
+      {% else %}
+      <p class="lede">Los registros aprobados ya están en AKUA.</p>
+      {% endif %}
+      {% endif %}
+      {% if result.resolved %}
+      <p role="status"><strong>Decisiones aplicadas</strong></p>
+      {% for pid, label in result.resolved.items() %}
+      <p><a href="{{ url_for('kids.detail', person_id=pid, _anchor='inscripciones') }}">Abrir legajo {{ pid }} · {{ label }}</a></p>
+      {% endfor %}
+      {% endif %}
+      <ul class="family-list">
+        <li>Legajos creados: {{ accumulated.created_people or result.created_people or 0 }}</li>
+        <li>Legajos actualizados: {{ accumulated.updated_people or result.updated_people or 0 }}</li>
+        <li>Tutores incorporados: {{ accumulated.created_guardians or result.created_guardians or 0 }}</li>
+        <li>Inscripciones creadas: {{ accumulated.created_enrollments or result.created_enrollments or 0 }}</li>
+        <li>Registros sin cambios: {{ accumulated.unchanged or result.unchanged or 0 }}</li>
+        <li>Pendientes de revisión: {{ result.pending or 0 }}</li>
+        <li>Datos financieros pendientes: {{ result.finance_pending or 0 }}</li>
+      </ul>
+      {% for item in result.pending_batches or [] %}
+      <p><a href="{{ url_for('transfer.preview', batch_id=item, vista='revision') }}">Abrir el pendiente original</a></p>
+      {% endfor %}
+      {% if result.backup %}<p class="note">Respaldo previo: {{ result.backup }}</p>{% elif batch.backup_name %}<p class="note">Respaldo previo: {{ batch.backup_name }}</p>{% endif %}
+      <div class="form-actions">
+        <a class="btn btn-primary" href="{{ url_for('kids.index') }}">Ver chicos</a>
+        {% if batch.status in ['parcial', 'analizado'] %}
+        <a class="btn" href="{{ url_for('transfer.preview', batch_id=batch.id, vista='' if result.error else 'revision') }}">Revisar pendientes</a>
+        {% endif %}
+        <a class="btn" href="{{ url_for('transfer.finance', origen='resultado', lote=batch.id) }}">Revisar pagos importados</a>
+        <a class="btn" href="{{ url_for('transfer.index') }}">Importar otro Excel</a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

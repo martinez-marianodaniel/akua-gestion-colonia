@@ -1,0 +1,210 @@
+<section aria-labelledby="ficha-titulo">
+  <div class="section-row">
+    <h2 class="section-title" id="ficha-titulo">Ficha médica</h2>
+    <span class="quiet">{{ health.season_name }}</span>
+  </div>
+  {% if health.ready %}
+  {% if not health.editing %}
+  {% set received=health.values.delivery_status=='recibida' %}
+  {% include "kids/_tab_ficha_consulta.html" %}
+  {% with pid=kid.id %}{% include "_family.html" %}{% endwith %}
+  <h3>Documentos e impresión</h3>
+  {% include "kids/_recepcion.html" %}
+  {% endif %}
+  <details class="quiet-action pdf-actions"><summary>Ver, imprimir o guardar la ficha en PDF</summary>
+  <div class="doc-actions">
+    <div>
+      <p class="quiet">Ficha en blanco</p>
+      <a class="btn btn-small icon-btn" href="{{ url_for('clinic.health_pdf', person_id=kid.id, blanco=1, season_id=health.season_id) }}" target="_blank" rel="noopener">{% include "kids/_icon_ver.html" %} Ver</a>
+      <a class="btn btn-small icon-btn" href="{{ url_for('clinic.health_pdf', person_id=kid.id, blanco=1, season_id=health.season_id) }}" target="_blank" rel="noopener">{% include "kids/_icon_imprimir.html" %} Imprimir</a>
+      <a class="btn btn-small icon-btn" href="{{ url_for('clinic.health_pdf', person_id=kid.id, blanco=1, season_id=health.season_id, descarga=1) }}">{% include "kids/_icon_guardar.html" %} Guardar</a>
+    </div>
+    <div>
+      <p class="quiet">Ficha con los datos</p>
+      <a class="btn btn-small icon-btn" href="{{ url_for('clinic.health_pdf', person_id=kid.id, season_id=health.season_id) }}" target="_blank" rel="noopener">{% include "kids/_icon_ver.html" %} Ver</a>
+      <a class="btn btn-small icon-btn" href="{{ url_for('clinic.health_pdf', person_id=kid.id, season_id=health.season_id) }}" target="_blank" rel="noopener">{% include "kids/_icon_imprimir.html" %} Imprimir</a>
+      <a class="btn btn-small icon-btn" href="{{ url_for('clinic.health_pdf', person_id=kid.id, season_id=health.season_id, descarga=1) }}">{% include "kids/_icon_guardar.html" %} Guardar</a>
+    </div>
+  </div>
+  </details>
+  <div {% if not health.editing %}hidden{% endif %}>
+  <form class="card health-form" method="post" action="{{ url_for('clinic.save_health_form', person_id=kid.id) }}" data-vigilar>
+    {% include "kids/_hidden_filters.html" %}
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="season_id" value="{{ health.values.season_id }}">
+    {% if health.errors.get('season_id') %}<p class="field-error" role="alert">{{ health.errors.season_id }}</p>{% endif %}
+    <div class="health-layout">
+      <section class="health-section">
+        <h3>Datos personales</h3>
+        <dl class="facts">
+          <div><dt>Nombre</dt><dd>{{ kid.display_name }}</dd></div>
+          <div><dt>DNI</dt><dd>{{ kid.dni_label or 'Sin informar' }}</dd></div>
+          <div><dt>Nacimiento</dt><dd>{{ kid.birth_label }}</dd></div>
+          <div><dt>Edad</dt><dd>{{ kid.age_label or 'Sin informar' }}</dd></div>
+          <div><dt>Domicilio</dt><dd>{{ kid.address_label }}</dd></div>
+        </dl>
+      </section>
+      <section class="health-section">
+        <h3>Datos familiares</h3>
+        {% if kid.guardians %}
+        <ul class="family-list">
+          {% for adult in kid.guardians %}
+          <li>
+            <strong>{{ adult.relationship_label }}:</strong> {{ adult.full_name }}
+            {% if adult.dni_label %}· DNI {{ adult.dni_label }}{% endif %}
+            · {{ adult.phone_1 }}
+            {% if adult.phone_2 %}· {{ adult.phone_2 }}{% endif %}
+            {% if adult.email %}· {{ adult.email }}{% endif %}
+            {% if adult.occupation %}· {{ adult.occupation }}{% else %}· ocupación sin informar{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="quiet">Todavía no hay tutores en el legajo.</p>
+        {% endif %}
+      </section>
+      <section class="health-section">
+        <h3>Cobertura médica</h3>
+        <div class="choice" data-reveal="informada" data-target="cobertura-extra">
+          <span class="field-line">Obra social, seguro o prepaga</span>
+          <span class="tri">
+            <label><input type="radio" name="coverage_status" value="sin_informar" {% if health.values.coverage_status == 'sin_informar' %}checked{% endif %}> Sin informar</label>
+            <label><input type="radio" name="coverage_status" value="no_tiene" {% if health.values.coverage_status == 'no_tiene' %}checked{% endif %}> No posee</label>
+            <label><input type="radio" name="coverage_status" value="informada" {% if health.values.coverage_status == 'informada' %}checked{% endif %}> Informada</label>
+          </span>
+        </div>
+        <div id="cobertura-extra" class="extra-fields" {% if health.values.coverage_status != 'informada' %}hidden{% endif %}>
+          <label class="field"><span class="field-line">Nombre <span class="opt">(opcional)</span></span>
+            <input name="coverage_name" maxlength="160" value="{{ health.values.coverage_name }}">
+          </label>
+          <label class="field"><span class="field-line">Número de afiliado <span class="opt">(opcional)</span></span>
+            <input name="coverage_number" maxlength="80" value="{{ health.values.coverage_number }}">
+          </label>
+          <label class="field"><span class="field-line">Teléfono <span class="opt">(opcional)</span></span>
+            <input name="coverage_phone" maxlength="40" value="{{ health.values.coverage_phone }}">
+          </label>
+          <label class="field"><span class="field-line">Dirección <span class="opt">(opcional)</span></span>
+            <input name="coverage_address" maxlength="200" value="{{ health.values.coverage_address }}">
+          </label>
+        </div>
+      </section>
+      <section class="health-section">
+        <h3>Documento firmado</h3>
+        <dl class="facts">
+          <div><dt>Estado</dt><dd>{{ kid.medical_label }}</dd></div>
+          {% if health.values.delivery_status == 'recibida' %}
+          <div><dt>Recepción</dt><dd>{{ health.values.recorded_label or 'Sin fecha' }}</dd></div>
+          <div><dt>Procedencia</dt><dd>{{ health.values.reception_kind_label }}</dd></div>
+          {% endif %}
+        </dl>
+        {% if health.reception_review %}<p class="note" role="status">{{ health.reception_review }}</p>{% endif %}
+        <p class="note">La recepción se confirma en la consulta de la ficha, verificando el chico, la temporada y la firma. Guardar estos datos no la cambia. <a href="{{ url_for('kids.detail', person_id=kid.id, **filters.query()) }}#ficha">Volver a la consulta</a></p>
+        <label class="field"><span class="field-line">Procedencia de la información</span>
+          <select name="source">
+            <option value="papel" {% if health.values.source == 'papel' %}selected{% endif %}>Ficha en papel</option>
+            <option value="carga_manual" {% if health.values.source != 'papel' %}selected{% endif %}>Carga en el sistema</option>
+          </select>
+        </label>
+        <p class="note">Cargar datos no marca la ficha como firmada ni reemplaza la autorización médica.</p>
+      </section>
+      <section class="health-section wide">
+        <h3>Enfermedades que padece o padeció</h3>
+        <p class="quiet">Elegí Sí, No o Sin informar. Una casilla sin elegir no significa que no la tuvo.</p>
+        <div class="condition-grid">
+          {% for code, label in health.conditions %}
+          <div class="condition">
+            <span>{{ label }}</span>
+            <span class="tri">
+              <label><input type="radio" name="condicion_{{ code }}" value="sin_informar" {% if health.values.conditions[code] == 'sin_informar' %}checked{% endif %}> Sin informar</label>
+              <label><input type="radio" name="condicion_{{ code }}" value="no" {% if health.values.conditions[code] == 'no' %}checked{% endif %}> No</label>
+              <label><input type="radio" name="condicion_{{ code }}" value="si" {% if health.values.conditions[code] == 'si' %}checked{% endif %}> Sí</label>
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+        <label class="field"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span>
+          <textarea name="conditions_notes" maxlength="500" rows="1" data-crece>{{ health.values.conditions_notes }}</textarea>
+        </label>
+      </section>
+      <section class="health-section">
+        <h3>Antecedentes de interés</h3>
+        <label class="field"><span class="field-line">Operaciones <span class="opt">(opcional)</span></span><textarea name="surgeries" maxlength="500" rows="1" data-crece>{{ health.values.surgeries }}</textarea></label>
+        <label class="field"><span class="field-line">Traumatismos <span class="opt">(opcional)</span></span><textarea name="traumas" maxlength="500" rows="1" data-crece>{{ health.values.traumas }}</textarea></label>
+        <label class="field"><span class="field-line">Fracturas <span class="opt">(opcional)</span></span><textarea name="fractures" maxlength="500" rows="1" data-crece>{{ health.values.fractures }}</textarea></label>
+        <label class="field"><span class="field-line">Antecedentes relevantes <span class="opt">(opcional)</span></span><textarea name="relevant_history" maxlength="500" rows="1" data-crece>{{ health.values.relevant_history }}</textarea></label>
+        <label class="field"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span><textarea name="history_notes" maxlength="500" rows="1" data-crece>{{ health.values.history_notes }}</textarea></label>
+      </section>
+      <section class="health-section">
+        <h3>Alergias y tratamientos</h3>
+        {% with name='allergies', label='Presenta alergias', current=health.values.allergies, reveal='si', target='alergia-extra' %}{% include "kids/_choice.html" %}{% endwith %}
+        <div id="alergia-extra" class="extra-fields" {% if health.values.allergies != 'si' %}hidden{% endif %}>
+          <label class="field"><span class="field-line">A qué <span class="opt">(opcional)</span></span><textarea name="allergy_detail" maxlength="500" rows="1" data-crece>{{ health.values.allergy_detail }}</textarea></label>
+          <label class="field"><span class="field-line">Cómo las evita <span class="opt">(opcional)</span></span><textarea name="allergy_avoidance" maxlength="500" rows="1" data-crece>{{ health.values.allergy_avoidance }}</textarea></label>
+        </div>
+        {% with name='coagulation', label='Problemas de coagulación', current=health.values.coagulation, reveal='', target='' %}{% include "kids/_choice.html" %}{% endwith %}
+        {% with name='medication', label='Toma medicación', current=health.values.medication, reveal='si', target='medicacion-extra' %}{% include "kids/_choice.html" %}{% endwith %}
+        <div id="medicacion-extra" class="extra-fields" {% if health.values.medication != 'si' %}hidden{% endif %}>
+          <label class="field"><span class="field-line">Cuál <span class="opt">(opcional)</span></span><textarea name="medication_detail" maxlength="500" rows="1" data-crece>{{ health.values.medication_detail }}</textarea></label>
+        </div>
+        {% with name='treatment', label='Tratamiento médico actual', current=health.values.treatment, reveal='si', target='tratamiento-extra' %}{% include "kids/_choice.html" %}{% endwith %}
+        <div id="tratamiento-extra" class="extra-fields" {% if health.values.treatment != 'si' %}hidden{% endif %}>
+          <label class="field"><span class="field-line">Detalle <span class="opt">(opcional)</span></span><textarea name="treatment_detail" maxlength="500" rows="1" data-crece>{{ health.values.treatment_detail }}</textarea></label>
+        </div>
+      </section>
+      <section class="health-section">
+        <h3>Grupo sanguíneo y vacunas</h3>
+        <label class="field"><span class="field-line">Grupo <span class="opt">(opcional)</span></span>
+          <select name="blood_group">
+            <option value="" {% if not health.values.blood_group %}selected{% endif %}>Sin informar</option>
+            {% for group in ['A', 'B', 'AB', 'O'] %}
+            <option value="{{ group }}" {% if health.values.blood_group == group %}selected{% endif %}>{{ group }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field"><span class="field-line">Factor Rh <span class="opt">(opcional)</span></span>
+          <select name="blood_rh">
+            <option value="" {% if not health.values.blood_rh %}selected{% endif %}>Sin informar</option>
+            <option value="positivo" {% if health.values.blood_rh == 'positivo' %}selected{% endif %}>Positivo</option>
+            <option value="negativo" {% if health.values.blood_rh == 'negativo' %}selected{% endif %}>Negativo</option>
+          </select>
+        </label>
+        {% with name='vaccines', label='Vacunas completas', current=health.values.vaccines, reveal='no', target='vacunas-extra' %}{% include "kids/_choice.html" %}{% endwith %}
+        <div id="vacunas-extra" class="extra-fields" {% if health.values.vaccines != 'no' %}hidden{% endif %}>
+          <label class="field"><span class="field-line">Vacunas faltantes <span class="opt">(opcional)</span></span><textarea name="missing_vaccines" maxlength="500" rows="1" data-crece>{{ health.values.missing_vaccines }}</textarea></label>
+        </div>
+        <label class="field"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span><textarea name="vaccine_notes" maxlength="500" rows="1" data-crece>{{ health.values.vaccine_notes }}</textarea></label>
+      </section>
+      <section class="health-section wide">
+        <h3>Declaración y responsable</h3>
+        <blockquote class="declaration">DEJO CONSTANCIA QUE CONOZCO Y ACEPTO LAS ACTIVIDADES QUE REALIZA MI HIJO/A EN LAS INSTALACIONES DE AKUA. Y DEJO CONSTANCIA DE HABERLE REALIZADO LOS CONTROLES MEDICOS QUE LE PERMITEN REALIZAR DICHA ACTIVIDAD.</blockquote>
+        <label class="field"><span class="field-line">Adulto que firma <span class="opt">(opcional)</span></span>
+          <select name="signer_id" {% if health.values.delivery_status == 'recibida' %}disabled{% endif %}>
+            <option value="">Sin elegir</option>
+            {% for adult in kid.guardians %}
+            <option value="{{ adult.id }}" {% if health.values.signer_id == adult.id|string %}selected{% endif %}>{{ adult.full_name }} · {{ adult.relationship_label }}{% if adult.dni_label %} · DNI {{ adult.dni_label }}{% endif %}</option>
+            {% endfor %}
+          </select>
+          {% if health.errors.get('signer_id') %}<span class="field-error">{{ health.errors.signer_id }}</span>{% endif %}
+        </label>
+        <p class="note">{% if health.values.delivery_status == 'recibida' %}La recepción ya está verificada. El adulto firmante no se cambia desde esta ficha.{% else %}Guardar no firma la ficha. La firma queda en el documento físico.{% endif %}</p>
+      </section>
+    </div>
+    <div class="form-actions">
+      <a class="btn" href="{{ url_for('kids.detail', person_id=kid.id, **filters.query()) }}#ficha">Volver a la consulta</a>
+      <button class="btn" type="submit" name="guardar" value="parcial">Guardar parcial</button>
+      <button class="btn btn-primary" type="submit" name="guardar" value="completa">Marcar información cargada</button>
+    </div>
+  </form>
+  </div>
+  {% if health.revisions %}
+  <details class="quiet-action">
+    <summary>Historial de guardados ({{ health.revisions|length }})</summary>
+    <ul class="family-list">
+      {% for stamp in health.revisions %}<li>{{ stamp }}</li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  {% else %}
+  <p class="note">No hay una temporada cargada. No se puede guardar la ficha.</p>
+  {% endif %}
+</section>

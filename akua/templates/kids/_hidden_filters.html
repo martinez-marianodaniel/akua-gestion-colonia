@@ -1,0 +1,10 @@
+{% for key, value in filters.query().items() %}
+<input type="hidden" name="{{ key }}" value="{{ value }}">
+{% endfor %}
+
+{% if request.blueprint=='records' and editing %}
+{% for key,value in (adult_targets|default({})).items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+{% for key in ['revision','origen_ficha'] if request.values.get(key)|int %}
+<input type="hidden" name="{{ key }}" value="{{ request.values.get(key)|int }}">
+{% endfor %}
+{% endif %}

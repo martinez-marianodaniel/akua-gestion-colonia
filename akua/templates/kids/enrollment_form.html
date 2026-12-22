@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{% if editing %}Editar inscripción{% else %}Nueva inscripción{% endif %} · {{ kid.display_name }} · AKUA{% endblock %}
+{% block workspace %}
+<header class="topbar">
+  {% if alta %}
+  <a class="back" href="{{ url_for('kids.detail', person_id=kid.id, aviso='sin_inscripcion') }}">Cancelar inscripción</a>
+  {% else %}
+  <a class="back" href="{{ url_for('kids.detail', person_id=kid.id, **filters.query()) }}#inscripciones">Volver al legajo</a>
+  {% endif %}
+  <span class="grow"></span>
+  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+</header>
+<div class="sheet">
+  <div class="sheet-inner narrow">
+    <form class="card page-card" method="post" data-vigilar action="{% if editing %}{{ url_for('records.save_enrollment', person_id=kid.id, enrollment_id=enrollment.id) }}{% elif alta %}{{ url_for('records.create_kid_enrollment', person_id=kid.id, paso='alta') }}{% else %}{{ url_for('records.create_kid_enrollment', person_id=kid.id) }}{% endif %}">
+      {% include "kids/_hidden_filters.html" %}
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <h1>{% if editing %}Editar inscripción{% else %}Nueva inscripción{% endif %}</h1>
+      {% if alta %}
+      {% with step=2, edit_url=url_for('records.edit_kid', person_id=kid.id) %}{% include "kids/_steps.html" %}{% endwith %}
+      {% endif %}
+      <p class="lede">{{ kid.display_name }}. El total se acuerda a mano. Si todavía no está definido, dejalo vacío. No se aplican descuentos ni recargos.</p>
+      {% if kid.contact_warning %}<p class="warn-box" role="status">{{ kid.contact_warning }}</p>{% endif %}
+      {% if not catalog.seasons %}
+      <p class="warn-box">No hay una temporada cargada. No se puede inscribir todavía.</p>
+      {% endif %}
+      {% if overlaps %}
+      <div class="warn-box" role="status">
+        <p>Revisá estas superposiciones antes de guardar. Podés confirmar si igual corresponde.</p>
+        <ul>{% for item in overlaps %}<li>{{ item }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      <div class="form-grid compact">
+        <label class="field"><span class="field-line">Temporada <abbr class="req" title="Obligatorio">*</abbr></span>
+          <select name="season_id" required>
+            <option value="">Elegir</option>
+            {% for season in catalog.seasons %}
+            <option value="{{ season.id }}" {% if values.season_id == season.id|string %}selected{% endif %}>{{ season.name }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.get('season_id') %}<span class="field-error">{{ errors.get('season_id') }}</span>{% endif %}
+        </label>
+        <label class="field"><span class="field-line">Grupo <abbr class="req" title="Obligatorio">*</abbr></span>
+          <select name="group_id" required>
+            <option value="">Elegir</option>
+            {% for group in catalog.groups %}
+            <option value="{{ group.id }}" {% if values.group_id == group.id|string %}selected{% endif %}>{{ group.label }}</option>
+            {% endfor %}
+          </select>
+          {% if group_hint %}<span class="help">{{ group_hint }}</span>{% endif %}
+          {% if errors.get('group_id') %}<span class="field-error">{{ errors.get('group_id') }}</span>{% endif %}
+        </label>
+        <label class="field"><span class="field-line">Turno <abbr class="req" title="Obligatorio">*</abbr></span>
+          <select name="shift" required>
+            <option value="">Elegir</option>
+            {% for code, label in shift_options %}
+            <option value="{{ code }}" {% if values.shift == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.get('shift') %}<span class="field-error">{{ errors.get('shift') }}</span>{% endif %}
+        </label>
+        <label class="field"><span class="field-line">Modalidad <abbr class="req" title="Obligatorio">*</abbr></span>
+          <select id="modality" name="modality" required>
+            <option value="">Elegir</option>
+            {% for code, label in modality_options %}
+            <option value="{{ code }}" {% if values.modality == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.get('modality') %}<span class="field-error">{{ errors.get('modality') }}</span>{% endif %}
+        </label>
+        <label class="field" id="periodo-inscripcion" hidden><span class="field-line">Período <abbr class="req" title="Obligatorio">*</abbr></span>
+          <select name="period_id">
+            <option value="">Elegir</option>
+            {% for period in catalog.periods %}
+            <option value="{{ period.id }}" {% if values.period_id == period.id|string %}selected{% endif %}>{{ period.label }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.get('period_id') %}<span class="field-error">{{ errors.get('period_id') }}</span>{% endif %}
+        </label>
+        <label class="field"><span class="field-line">Total acordado <span class="opt">(opcional)</span></span>
+          <input name="agreed_total" inputmode="decimal" value="{{ values.agreed_total }}" placeholder="Ejemplo: 180.000 o vacío">
+          {% if errors.get('agreed_total') %}<span class="field-error">{{ errors.get('agreed_total') }}</span>{% endif %}
+        </label>
+        <p class="note" id="ayuda-fechas" hidden></p>
+        {% if date_note %}<p class="warn-box">{{ date_note }}</p>{% endif %}
+        <label class="field" id="campo-desde" hidden><span class="field-line"><span id="etiqueta-desde">Desde</span> <abbr class="req" id="asterisco-desde" data-fecha-obligatoria title="Obligatorio" hidden>*</abbr> <span class="opt" id="marca-desde" hidden>(opcional)</span></span>
+          <input name="starts_on" type="date" value="{{ values.starts_on }}">
+          {% if errors.get('starts_on') %}<span class="field-error">{{ errors.get('starts_on') }}</span>{% endif %}
+        </label>
+        <label class="field" id="campo-hasta" hidden><span class="field-line">Hasta <abbr class="req" id="asterisco-hasta" data-fecha-obligatoria title="Obligatorio" hidden>*</abbr> <span class="opt" id="marca-hasta" hidden>(opcional)</span></span>
+          <input name="ends_on" type="date" value="{{ values.ends_on }}">
+          {% if errors.get('ends_on') %}<span class="field-error">{{ errors.get('ends_on') }}</span>{% endif %}
+        </label>
+        <label class="field wide"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span>
+          <textarea name="notes" maxlength="500">{{ values.notes }}</textarea>
+          {% if errors.get('notes') %}<span class="field-error">{{ errors.get('notes') }}</span>{% endif %}
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" {% if not catalog.seasons %}disabled{% endif %}>{% if editing %}Guardar cambios{% else %}Guardar inscripción{% endif %}</button>
+        {% if overlaps %}
+        <button class="btn" name="confirmar_superposicion" value="1" type="submit">Guardar igual</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/forms.js', v=app_version) }}" defer></script>
+{% endblock %}
