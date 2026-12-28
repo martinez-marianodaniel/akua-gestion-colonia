@@ -13,7 +13,11 @@
   {% set compact=family.replies|selectattr('state','in',['aplicada','conservada'])|list %}
   {% if compact %}<details class="quiet-action" data-resend><summary>Consultar destinatario o reenviar formulario</summary>{% endif %}
   <a class="manage-contact" href="{{ url_for('records.edit_kid',person_id=pid,origen_ficha=pid,_anchor='tutores-editar') }}">Gestionar tutores</a>
-  {% if family.link or compact %}
+  {% if not family.link and not compact %}
+  <details class="quiet-action" data-family-prepare>
+    <summary>Preparar formulario</summary>
+    <p>Invitación para <strong>{{ kid.display_name if kid else person.first_name }}</strong>. Falta configurar el enlace del formulario de esta temporada. Podés comprobar el destinatario ahora y preparar el mensaje cuando el enlace esté disponible.</p>
+  {% endif %}
   <form action="{{ url_for('responses.contact', pid=pid) }}" method="post" data-contact
         data-prepare="{{ url_for('responses.invite', pid=pid) }}" data-return="{{ url_for('kids.detail', person_id=pid, _anchor='ficha') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
@@ -50,13 +54,16 @@
     {% endif %}
     {% endif %}
   </form>
+  {% if not family.link and not compact %}
+    <a class="btn btn-small" href="{{ url_for('responses.index', desde=pid, _anchor='configurar') }}">Configurar el enlace del formulario</a>
+  </details>
   {% endif %}
   {% if compact %}</details>{% endif %}
   {% if not family.connected %}
-  <p class="quiet">{% if not family.link %}Podés usar la ficha en papel y configurar el envío digital más adelante.{% else %}Podés enviar el enlace. Para recibir respuestas, conectá Google o importá el CSV.{% endif %}</p>
+  <p class="quiet">{% if not family.link %}La ficha en papel se puede usar sin Google.{% else %}Podés enviar el enlace. Para recibir respuestas, conectá Google o importá el CSV.{% endif %}</p>
   {% endif %}
   <div class="form-actions">
-    {% if not family.body %}
+    {% if family.link and not family.body %}
     <form method="post" action="{{ url_for('responses.invite', pid=pid) }}" data-manual>
       <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="volver" value="1">
       <button class="btn btn-small">Preparar formulario</button>

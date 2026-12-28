@@ -1,6 +1,7 @@
 """Lectura y decisiones sobre orígenes aprobados. Nunca se cobra una vista previa."""
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -11,21 +12,30 @@ from akua.models import (Enrollment, ImportBatch, ImportCell, ImportFact, Import
 from akua.services.cleaning import parse_money
 from akua.services.format import format_ars
 from akua.services.payments import confirmed_figures
+from akua.text_norm import fold
 
 FIELDS = {"inscripcion": "Inscripción", "sena_1": "Seña 1", "sena_2": "Seña 2", "total": "Total"}
-STATES = {"pendiente": "Pendiente", "revisado": "Revisado", "conflicto": "Conflicto"}
-DECISIONS = {"acordado": "Importe acordado", "reconciliado": "Movimiento registrado",
-             "anotacion": "Anotación administrativa"}
+STATES = {"pendiente": "Pendiente", "revisado": "Revisado", "conflicto": "Conflicto",
+          "sin_inscripcion": "Inscripción pendiente"}
+DECISIONS = {"acordado": "Precio acordado", "reconciliado": "Pago registrado",
+             "anotacion": "Nota sin pago"}
 
 
-def review_items(session, person_id=None, fact_id=None):
+def matches_finance_search(query, *labels):
+    # El nombre puede estar escrito en cualquier orden, con o sin coma o tildes.
+    words = re.findall(r"[^\W_]+", fold(query or ""))
+    haystack = fold(" ".join(labels))
+    return all(word in haystack for word in words)
+
+
+def review_items(session, person_id=None, fact_id=None, *, include_unconfirmed=False):
     query = (select(ImportCell, ImportRow, ImportFact, Person)
              .join(ImportRow, ImportRow.id == ImportCell.row_id)
              .join(ImportBatch, ImportBatch.id == ImportRow.batch_id)
              .join(Person, Person.id == ImportRow.person_id)
              .outerjoin(ImportFact, ImportFact.id == ImportCell.fact_id)
              .where(ImportBatch.applied_at.is_not(None), ImportCell.kind != "vacio",
-                    ImportRow.decision == "conservar", ImportCell.batch_id == ImportBatch.id,
+                    ImportCell.batch_id == ImportBatch.id,
                     ImportCell.person_id == ImportRow.person_id)
              .options(selectinload(Person.enrollments).selectinload(Enrollment.group),
                       selectinload(Person.enrollments).selectinload(Enrollment.payments),
@@ -38,7 +48,7 @@ def review_items(session, person_id=None, fact_id=None):
         query = query.where(ImportCell.fact_id == fact_id)
     periods = {(p.season_id, p.code): p for p in session.scalars(select(Period))}
     sources = defaultdict(list)
-    for cell, row, fact, person in session.execute(query):
+    for cell, row, fact, person in session.execute(query.where(ImportRow.decision == "conservar")):
         sources[cell.fact_id or -cell.id].append((cell, row, fact, person))
     result = []
     for origins in sources.values():
@@ -47,6 +57,8 @@ def review_items(session, person_id=None, fact_id=None):
         cell, row, fact, person = (linked or origins)[-1]
         valid = bool(fact and fact.person_id == person.id and fact.status != "conflicto")
         account_id = cell.enrollment_id
+        deposit_header = bool(linked) and all(json.loads(r.proposed_json).get("deposit_header")
+                                              for c, r, _, _ in linked)
         history = []
         for c, r, f, child in origins:
             data = json.loads(r.proposed_json)
@@ -86,8 +98,20 @@ def review_items(session, person_id=None, fact_id=None):
         status = ("conflicto" if not valid else "revisado" if fact.status in DECISIONS else "pendiente")
         result.append(dict(cell=cell, fact=fact, person=person, row=row, account=account,
                            key=f"e{account.id}" if account else f"r{row.id}", history=history,
-                           status=status, value=format_ars(cell.numeric_cents)[2:] if cell.kind == "numero"
+                           period_id=periods[account.season_id, row.period_code].id if valid else None,
+                           deposit_header=deposit_header, status=status, value=format_ars(cell.numeric_cents)[2:] if cell.kind == "numero"
                            and cell.numeric_cents is not None else ""))
+    # Solo para consulta: las filas de un legajo incorporado que todavía no
+    # tienen inscripción confirmada no se mezclan con los orígenes aprobados.
+    # Nunca habilitan decisiones financieras ni desplazan otra cuenta válida.
+    if include_unconfirmed:
+        for cell, row, fact, person in session.execute(query.where(
+                ImportRow.decision == "pendiente", ImportRow.enrollment_id.is_(None),
+                ImportCell.enrollment_id.is_(None))):
+            result.append(dict(cell=cell, fact=fact, person=person, row=row, account=None,
+                               key=f"r{row.id}", history=[(cell, json.loads(row.proposed_json).get("observation", ""))],
+                               status="sin_inscripcion", value=format_ars(cell.numeric_cents)[2:]
+                               if cell.kind == "numero" and cell.numeric_cents is not None else ""))
     return result
 
 
@@ -142,13 +166,18 @@ def save_review(session, items, form):
         error = ""
         if action == "nota":
             mark_reviewed(session, fact, "anotacion")
-        elif action == "vincular":
+        elif action in {"vincular", "referencia"}:
             payment = next((p for p in account.payments if str(p.id) == values["payment"]
                             and p.status == "confirmado"), None)
-            if not payment or session.scalar(select(ImportFact.id).filter_by(payment_id=payment.id)):
-                return "Elegí un movimiento confirmado de esta cuenta que todavía no esté vinculado."
+            if not payment:
+                return "Elegí un pago confirmado de esta cuenta."
+            linked = session.scalar(select(ImportFact.id).filter_by(payment_id=payment.id))
+            if action == "vincular" and linked:
+                return "Ese pago ya está asociado a otra fila. Revisá si figura dos veces en el Excel."
+            if action == "referencia" and (not linked or form.get(f"evidencia-{cid}") != "1"):
+                return "Verificá que se trate del mismo pago."
             if cell.numeric_cents is not None and payment.amount_cents != cell.numeric_cents:
-                return "El importe del movimiento no coincide con el Excel."
+                return "El monto del pago no coincide con el Excel."
             _mark_registered(session, fact, payment.id)
         elif action == "acuerdo":
             try:
@@ -162,4 +191,57 @@ def save_review(session, items, form):
         if error:
             return error
         session.flush()
+    return ""
+
+
+def deposit_candidates(items, *, batch_id=None, season_id=None):
+    """Solo orígenes inequívocos. Un nuevo lote no autoriza cobrar otra vez."""
+    from akua.services.intake import consolidation_key
+    other_amounts = {(i["person"].id, i["row"].period_code, i["cell"].numeric_cents)
+                     for i in items if i["cell"].field_code != "inscripcion" and i["cell"].numeric_cents}
+    periods = Counter((i["person"].id, i["row"].period_code) for i in items
+                      if i["cell"].field_code == "inscripcion")
+    for i in items:
+        row, cell, account = i["row"], i["cell"], i["account"]
+        if json.loads(row.proposed_json).get("reviewed_as", {}).get("proposal"):
+            continue
+        if (not i.get("deposit_header") or i["status"] != "pendiente"
+                or cell.field_code != "inscripcion" or not cell.numeric_cents
+                or cell.kind != "numero" or not account or account.modality not in {"mes", "temporada"}
+                or row.category in {"duplicado", "conflicto_identidad", "invalido", "modificado"}
+                or i["person"].record_status != "activo" or json.loads(row.proposed_json).get("other_span")
+                or (season_id and account.season_id != season_id)
+                or (i["person"].id, row.period_code, cell.numeric_cents) in other_amounts
+                or periods[i["person"].id, row.period_code] != 1):
+            continue
+        batches = [c.batch_id for c, _ in i["history"]]
+        if len(batches) != len(set(batches)) or (batch_id and batch_id not in batches):
+            continue
+        paid = confirmed_figures(account)[0]
+        if account.agreed_total_cents is not None and paid + cell.numeric_cents > account.agreed_total_cents:
+            continue
+        # Un pago manual indistinguible en el mismo período se revisa por separado.
+        if any(p.status == "confirmado" and p.amount_cents == cell.numeric_cents
+               and (not p.period_id or p.period_id == i["period_id"]) for p in account.payments):
+            continue
+        i["stamp"] = f"{account.id}-{cell.numeric_cents}-{consolidation_key([account])}"
+        yield i
+
+
+def confirm_deposits(session, candidates, form):
+    from akua.services.intake import reconcile_cell
+    options = {str(i["cell"].id): i for i in candidates}
+    selected = form.getlist("origen")
+    if form.get("confirmo") != "1" or not selected or len(set(selected)) != len(selected):
+        return "Seleccioná las señas y confirmá que el dinero fue recibido."
+    for key in selected:
+        i = options.get(key)
+        if not i or form.get("estado-" + key) != i["stamp"]:
+            return "Cambió un origen o una cuenta. Revisá los importes antes de volver a confirmar."
+        error = reconcile_cell(session, i["cell"].id, {
+            "amount": i["value"], "concept": "sena",
+            "paid_on": form.get("paid_on", ""), "method": form.get("method", ""),
+        }, reviewed_deposit=(i["cell"], i["account"]))
+        if error:
+            return error
     return ""

@@ -538,6 +538,29 @@
     fit();
   });
 
+  const docForm = document.querySelector("[data-new-document]");
+  if (docForm) {
+    const fields = docForm.elements;
+    function syncDocument() {
+      const medical = fields.kind.value === "ficha_firmada";
+      const paper = fields.medium.value === "papel";
+      docForm.querySelector("[data-medical-route]").hidden = !medical;
+      docForm.querySelectorAll("[data-general]").forEach(node => {
+        node.hidden = medical;
+        node.querySelector("input,textarea,select,button").disabled = medical;
+      });
+      docForm.querySelector("[data-doc-drop]").hidden = medical || paper;
+      fields.archivo.disabled = medical || paper;
+      fields.archivo.required = !fields.archivo.disabled;
+      fields.received_on.required = !medical && (fields.medium.value !== "digital" ||
+          fields.signature.value !== "sin_informar" || fields.signer.value.trim() !== "");
+      docForm.querySelector("[data-date-required]").textContent = fields.received_on.required ? "*" : "(opcional)";
+    }
+    docForm.addEventListener("input",syncDocument);
+    docForm.addEventListener("change",syncDocument);
+    syncDocument();
+  }
+
   document.querySelectorAll("[data-doc-drop]").forEach(function (zone) {
     var input = zone.querySelector("input[type=file]");
     var name = zone.querySelector("[data-doc-name]");

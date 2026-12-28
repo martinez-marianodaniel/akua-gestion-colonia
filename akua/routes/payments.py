@@ -163,3 +163,22 @@ def _account_url(person_id: int, enrollment_id: int, aviso: str) -> str:
         )
         + "#pagos"
     )
+
+
+@bp.post("/chicos/<int:person_id>/temporada")
+def season_operation(person_id):
+    from akua.services.intake import ApplyConflict
+    from akua.services.season_accounts import perform
+
+    try:
+        eid, notice = perform(db_session, person_id, request.form)
+        db_session.commit()
+    except (ApplyConflict, PaymentRejected, IntegrityError, OperationalError) as exc:
+        db_session.rollback()
+        message = str(exc) if isinstance(exc, ApplyConflict) else "Revisá las cuentas y volvé a intentar."
+        return present_legajo(person_id, cuenta_id=request.form.get("cuenta", type=int),
+                              season_error=message), 409
+    target=_account_url(person_id, eid, notice)
+    if notice=="precios" and request.form.get("desde")=="inscripciones":
+        target=target.replace("#pagos","#inscripciones")
+    return redirect(target)

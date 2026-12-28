@@ -49,7 +49,11 @@ def load_kid(session, person_id: int) -> KidDetail | None:
     if person.record_status != "baja" and person.enrollments and not active:
         return None
     active.sort(key=_enrollment_order)
-    views = [_enrollment_view(item) for item in active]
+    from akua.services.interpretation import uncertain_accounts
+    uncertain = uncertain_accounts(session, person.id)
+    from akua.services.historical import states, events
+    administrative = states(events(session,person.id))
+    views = [_enrollment_view(item, item.id in uncertain, administrative.get(item.id)) for item in active]
     guardians = sorted(person.guardian_links, key=lambda item: (not item.is_primary, item.id))
     health = _current_health(session, person.id)
     medical_code = health.delivery_status if health is not None else "sin_informar"
@@ -156,7 +160,7 @@ def _enrollment_order(item: Enrollment) -> tuple[int, int, int]:
     return (1, item.period.sort_order, item.id)
 
 
-def _enrollment_view(item: Enrollment) -> EnrollmentView:
+def _enrollment_view(item: Enrollment, uncertain=False, event=None) -> EnrollmentView:
     confirmed = [payment for payment in item.payments if payment.status == "confirmado"]
     paid = sum(payment.amount_cents for payment in confirmed)
     status = payment_status(
@@ -166,13 +170,24 @@ def _enrollment_view(item: Enrollment) -> EnrollmentView:
         other_count=sum(1 for payment in confirmed if payment.concept != "sena"),
     )
     agreed_label, balance_label, balance_note = _money(item.agreed_total_cents, paid)
+    if uncertain:
+        status, balance_label, balance_note = "pendiente_revision", "Por determinar", "Verificá el pago indicado en el Excel."
+    from akua.services.historical import code
+    status = code(event,status,uncertain,only_deposit=item.agreed_total_cents is None
+                  and confirmed and all(p.concept=="sena" for p in confirmed))
+    if status=="pagado_historico":
+        balance_label, balance_note = "Sin deuda", "Pago confirmado. Solo se suma a la recaudación el monto conocido."
+    elif status=="senado_historico":
+        balance_label, balance_note = "Por determinar", "Seña confirmada con monto desconocido."
+    elif status=="pagado" and item.agreed_total_cents is None:
+        balance_label, balance_note = "Sin deuda", "El monto del pago anterior ya está registrado."
     owing = None if item.agreed_total_cents is None else item.agreed_total_cents - paid
     movements = [
         MovementView(
             id=payment.id,
-            date_label=format_date(payment.paid_on) or "",
+            date_label=format_date(payment.paid_on) or "Sin informar",
             concept_label=_concept_label(payment),
-            method_label=METHOD_LABELS.get(payment.method, payment.method),
+            method_label=METHOD_LABELS.get(payment.method, "Sin informar"),
             amount_label=format_ars(payment.amount_cents),
             notes=payment.notes or "",
             voided=payment.status == "anulado",
@@ -183,7 +198,7 @@ def _enrollment_view(item: Enrollment) -> EnrollmentView:
             amount_cents=payment.amount_cents,
             void_balance_label="Sin calcular" if owing is None else format_ars(owing + payment.amount_cents),
         )
-        for payment in sorted(item.payments, key=lambda payment: (payment.paid_on, payment.id))
+        for payment in sorted(item.payments, key=lambda payment: (payment.paid_on is None, payment.paid_on, payment.id))
     ]
     note = date_inconsistency(item)
     dates = ""
@@ -217,7 +232,7 @@ def _enrollment_view(item: Enrollment) -> EnrollmentView:
         status_code=status,
         status_label=STATUS_LABELS.get(status, status),
         agreed_label=agreed_label,
-        paid_label=format_ars(paid),
+        paid_label="Monto desconocido" if not paid and status.endswith("_historico") else format_ars(paid),
         balance_label=balance_label,
         balance_cents=owing,
         balance_note=balance_note,
@@ -239,20 +254,20 @@ def _money(agreed: int | None, paid: int) -> tuple[str, str, str | None]:
         return (
             "Sin definir",
             "Sin calcular",
-            "Sin total acordado no se calcula el saldo. No es un acuerdo en cero.",
+            "Falta definir el precio para calcular el saldo.",
         )
     if agreed == 0 and paid == 0:
         return (
             format_ars(0),
             format_ars(0),
-            "Acuerdo en cero pesos. No queda saldo y no es un importe sin definir.",
+            "Precio acordado en cero pesos. No queda saldo pendiente.",
         )
     balance = agreed - paid
     if balance < 0:
         return (
             format_ars(agreed),
             f"A favor {format_ars(-balance)}",
-            "Lo abonado supera el importe acordado.",
+            "Lo abonado supera el precio acordado.",
         )
     return (format_ars(agreed), format_ars(balance), None)
 

@@ -212,6 +212,7 @@ def _people(session, filters: Filters) -> list[KidRow]:
             Person.sort_name,
             AgeGroup.label.label("group_label"),
             Period.code.label("period_code"),
+            Enrollment.id.label("account_id"),
             Enrollment.modality,
             Enrollment.shift,
             Enrollment.agreed_total_cents,
@@ -253,6 +254,10 @@ def _people(session, filters: Filters) -> list[KidRow]:
             )
         )
 
+    from akua.services.interpretation import uncertain_accounts
+    uncertain = uncertain_accounts(session)
+    from akua.services.historical import code as historical_code, states, events
+    administrative = states(events(session))
     buckets: dict[int, dict] = {}
     for row in session.execute(statement).mappings():
         person_id = int(row["person_id"])
@@ -266,6 +271,8 @@ def _people(session, filters: Filters) -> list[KidRow]:
             sena_count=int(row["sena_n"] or 0),
             other_count=int(row["other_n"] or 0),
         )
+        status = historical_code(administrative.get(row["account_id"]), status, row["account_id"] in uncertain,
+                                 only_deposit=row["agreed_total_cents"] is None and row["sena_n"] and not row["other_n"])
         if filters.estado and status != filters.estado:
             continue
         bucket["items"].append((row, status))

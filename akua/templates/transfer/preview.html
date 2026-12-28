@@ -6,30 +6,37 @@
   <span class="grow"></span>
   <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
 </header>
-<div class="sheet">
+<div class="sheet review-scroll">
   <div class="sheet-inner import-review">
     <section class="card page-card">
-      <h1>{{ summary.filename or batch.filename }}</h1>
-      <p class="lede">{{ cards.filas }} filas con datos, {{ cards.personas }} chicos. {{ recognized }} hojas de inscripciones reconocidas{% if ignored %}. {{ ignored }} hojas quedan afuera{% endif %}.</p>
+      <div class="section-row"><h1>Revisar importación</h1><span class="scope">{{ summary.filename or batch.filename }} · {{ cards.filas }} filas</span></div>
       {% if result.error %}<p class="field-error" role="alert">{{ result.error }}</p>{% endif %}
       {% if summary.errors %}
       <div class="warn-box" role="alert">
         {% for item in summary.errors %}<p>{{ item }}</p>{% endfor %}
       </div>
       {% endif %}
-      <div class="import-cards">
-        <p><strong>{{ cards.nuevos }}</strong> chicos nuevos</p>
-        <p><strong>{{ cards.existentes }}</strong> chicos existentes</p>
-        <p><strong>{{ cards.propuestas }}</strong> inscripciones propuestas</p>
-        <p><strong>{{ cards.completar }}</strong> datos que se pueden completar</p>
-        <p><strong>{{ cards.conflictos }}</strong> conflictos</p>
-        <p><strong>{{ cards.inscripciones }}</strong> inscripciones pendientes</p>
-        <p><strong>{{ cards.finanzas }}</strong> datos financieros pendientes</p>
-      </div>
+      <nav class="review-stats" data-counts='{{ cards|tojson }}'  aria-label="Resumen del archivo">
+        <a href="{{ url_for('transfer.preview',batch_id=batch.id) }}"><b data-count-people>{{ cards.personas }}</b>Chicos estimados</a>
+        <span><b data-count-defined>{{ cards.existentes_reales + cards.nuevos }}</b>Con legajo definido</span>
+        <a class="attention" href="{{ url_for('transfer.preview',batch_id=batch.id,vista='revision') }}"><b data-count-open>{{ cards.pendientes }}</b>Casos pendientes</a>
+        <span><b>{{ cards.coincidencias }}</b>Posibles coincidencias iniciales</span>
+        <span><b data-count-modes>{{ cards.meses }} / {{ cards.temporadas }}</b>Meses / Temporadas</span>
+        <span><b>{{ cards.senas }} / {{ cards.pagos }}</b>Señas / Otros pagos propuestos</span>
+      </nav>
+      <p class="review-live" aria-live="polite">
+        <span>Legajos existentes <b data-count-existing>{{ cards.existentes_reales }}</b></span>
+        <span>Legajos nuevos <b data-count-new>{{ cards.nuevos }}</b></span>
+        <span>Identidades pendientes <b data-count-identities>{{ cards.coincidencias }}</b></span>
+        <span>Pagos por confirmar <b data-count-payments></b></span>
+        <span>Confirmados con monto desconocido <b>{{ cards.previos }}</b></span>
+      </p>
+      {% if cards.avisos_pago %}<p class="hint">{{ cards.avisos_pago }} casos con anotaciones de pago para verificar por separado. <a href="{{ url_for('transfer.finance', origen='analisis', lote=batch.id) }}">Ver importes del Excel</a></p>{% endif %}
       <details>
-        <summary>Detalle de hojas y filas vacías</summary>
+        <summary>Hojas del archivo · {{ recognized }} reconocidas · {{ ignored }} fuera de alcance · {{ issues }} con problemas</summary>
+        <p>El cálculo de chicos nuevos cambia con las decisiones. Los pagos por confirmar cuentan propuestas sin aprobar. En los casos pendientes, dos nombres pueden corresponder al mismo chico. Las inscripciones propuestas incluyen períodos ya cubiertos.</p>
         {% for sheet in summary.sheets or [] %}
-        <p>{{ sheet.name }} · {{ sheet.role }}{% if sheet.group %} · {{ sheet.group }}{% endif %}{% if sheet.period %} · {{ sheet.period }}{% endif %} · {{ sheet.rows }} filas</p>
+        <p><strong>{{ sheet.name }}</strong> · {{ {'inscripciones':'Reconocida','ignorada':'Fuera de alcance','desconocida':'Revisar hoja'}.get(sheet.role, 'Revisar hoja') }}{% if sheet.reason %} · {{ sheet.reason }}{% endif %}{% if sheet.group %} · {{ sheet.group }}{% endif %}{% if sheet.period %} · {{ sheet.period }}{% endif %} · {{ sheet.rows }} filas</p>
         {% endfor %}
         <p>Filas numeradas vacías, ignoradas: {{ summary.blank_rows or 0 }}</p>
       </details>
@@ -41,6 +48,7 @@
         <label class="field">Mostrar
           <select name="vista">
             <option value="" {% if not filters.vista %}selected{% endif %}>Todos</option>
+            <option value="listos" {% if filters.vista=='listos' %}selected{% endif %}>Listos para importar</option>
             <option value="nuevos" {% if filters.vista == 'nuevos' %}selected{% endif %}>Nuevos</option>
             <option value="sin_cambios" {% if filters.vista == 'sin_cambios' %}selected{% endif %}>Sin cambios</option>
             <option value="actualizaciones" {% if filters.vista == 'actualizaciones' %}selected{% endif %}>Actualizaciones</option>
@@ -52,8 +60,8 @@
         </label>
         <button class="btn" type="submit">Filtrar</button>
       </form>
-      <p class="hint">{{ total }} chicos en esta vista. Página {{ page }} de {{ pages }}.</p>
-      <form method="post" data-import-wait="Creando respaldo e incorporando registros" data-save="{{ url_for('transfer.update', batch_id=batch.id) }}">
+      <p class="hint">{{ total }} {{ 'caso' if total == 1 else 'casos' }} en esta vista. Página {{ page }} de {{ pages }}.</p>
+      <form id="confirm-file" method="post" data-import-wait="Creando respaldo e incorporando registros" data-save="{{ url_for('transfer.update', batch_id=batch.id) }}">
         <p class="save-error" data-save-error hidden role="alert">No se pudo guardar la decisión. La selección sigue en pantalla. Revisá la conexión y volvé a intentar. <button type="button" class="btn btn-small" data-retry>Reintentar guardado</button></p>
         <input type="hidden" name="csrf" value="{{ csrf_token }}">
         <input type="hidden" name="accion" value="aplicar">
@@ -61,18 +69,49 @@
         <input type="hidden" name="vista" value="{{ filters.vista }}">
         <input type="hidden" name="q" value="{{ filters.q }}">
         <input type="hidden" name="pagina" value="{{ page }}">
+        <input type="hidden" name="integral" value="1">
+        {% include 'transfer/_bulk.html' %}
+        {% if people|selectattr("attention")|list %}<h2 class="attention-heading">Casos para revisar</h2>{% endif %}
+        {% if people|selectattr('case','defined')|selectattr('case.deposit')|list|length > 1 %}
+        <details class="case-batch card">
+          <summary>Resolver señas de temporada en esta página</summary>
+          <p>Primero verificá cada identidad. Solo se incluyen los casos que marcaste como el mismo chico y que todavía no tienen una decisión de pago. Podés excluir casos o corregir cada elección antes de importar.</p>
+          <div data-batch-options></div>
+          <button type="button" class="btn" data-included>La seña está incluida en los pagos elegidos</button>
+        </details>
+        {% endif %}
+        {% for person in people if person.case %}
+        {% if loop.length > 1 %}
+        <details class="grouped-case">
+          <summary>{{ person.name }} · {{ person.case.periods|join(' · ') }}<span data-progress></span></summary>
+        {% endif %}
+        {% include 'transfer/_case.html' %}
+        {% if loop.length > 1 %}</details>{% endif %}
+        {% endfor %}
+        {% for attention in [true,false] %}
+        {% set subset=people|rejectattr('case')|selectattr('attention','equalto',attention)|list %}
+        {% if subset %}
+        {% if not attention %}<details class="clear-records" {% if filters.vista or filters.q %}open{% endif %}><summary>Registros agrupados para revisar juntos · {{ subset|length }} en esta página</summary>{% endif %}
         <div class="import-table" role="table">
           <div class="import-head" role="row">
             <span>Nombre</span><span>Grupo</span><span>Período</span><span>Turno</span><span>Contacto</span><span>Estado</span>
           </div>
-          {% for person in people %}
-          <div class="import-line{% if person.needs_review %} is-review{% endif %}" role="row">
+          {% for person in subset %}
+          <div data-item="{{ person.id }}" data-review="{{ person.attention|int }}" data-identity="{{ person.identity|int }}" data-known="{{ person.known or '' }}" data-enrollment="{{ person.pending_enrollment|int }}" class="import-line{% if person.needs_review %} is-review{% endif %}" role="row">
             <strong>{{ person.name }}</strong>
             <span>{% for line in person.group_lines %}<span class="enroll-bit">{{ line }}</span>{% endfor %}</span>
             <span>{% for line in person.period_lines %}<span class="enroll-bit">{{ line }}</span>{% endfor %}</span>
             <span>{% for line in person.shift_lines %}<span class="enroll-bit">{{ line }}</span>{% endfor %}</span>
             <span>{{ person.tutor }}</span>
             <span>{{ person.category_label }}</span>
+            {% if person.alerts %}<p class="case-alert">{{ person.alerts[0] }}</p>{% endif %}
+            {% if person.rows|selectattr('money')|list %}
+            <details class="import-money-preview"><summary>Importes anotados en el Excel</summary>
+              {% for alert in person.alerts[1:] %}<p>{{ alert }}</p>{% endfor %}
+              <p class="hint">Son los valores del Excel. Todavía falta confirmar los pagos.</p>
+              {% for row in person.rows if row.money %}<p>{{ row.sheet }} · {{ row.money|join(' · ') }}</p>{% endfor %}
+            </details>
+            {% endif %}
             {% if person.needs_review %}
             {% elif person.safe %}
             <input type="hidden" name="decision-{{ person.id }}" value="crear">
@@ -88,11 +127,13 @@
             <input type="hidden" name="modalidad-{{ row.id }}" value="{{ row.modality }}">
             {% endif %}
             {% endfor %}
-            {% if person.needs_review or person.name_note or person.changes or person.reasons %}
+            {% if person.needs_review or person.changes or person.reasons or person.name_note %}
             <details class="import-case">
-              <summary>Revisar</summary>
+              <summary>Revisar{% if person.siblings or person.related or person.candidates %} identidad{% endif %}</summary>
+              {% for row in person.rows %}{% for warning in row.proposed.warnings if 'Verificá la identidad' in warning %}<p class="warn-box">{{ warning }}</p>{% endfor %}{% endfor %}
+              {% if person.siblings %}<p class="warn-box">Hay nombres iguales con datos incompletos o contactos diferentes. Verificá la identidad antes de vincularlos.</p>{% endif %}
               {% if person.origin_batch %}
-              <p>Esta duda sigue pendiente en la importación anterior. No es un registro sin cambios. <a href="{{ url_for('transfer.preview', batch_id=person.origin_batch, vista='revision') }}">Abrir el pendiente original</a></p>
+              <p>Este caso quedó pendiente en la importación anterior. Revisalo ahí. <a href="{{ url_for('transfer.preview', batch_id=person.origin_batch, vista='revision') }}">Revisar en la importación anterior</a></p>
               {% endif %}
               {% if person.pending_enrollment %}
               <p>Inscripción pendiente de completar. El grupo y el período salen del Excel y todavía no son una inscripción confirmada.</p>
@@ -123,13 +164,18 @@
                 <label><input type="radio" name="decision-{{ person.id }}" value="usar_excel" {% if person.decision == 'usar_excel' %}checked{% endif %}> Actualizar contacto con Excel · Corregí el nombre en el legajo</label>
                 {% endif %}
                 {% if not person.person_id and (person.candidates or person.related or person.siblings) %}
-                <label><input type="radio" name="decision-{{ person.id }}" value="asociar" {% if person.decision == 'asociar' %}checked{% endif %}> Vincular con este chico</label>
+                <label><input type="radio" name="decision-{{ person.id }}" value="asociar" {% if person.decision == 'asociar' %}checked{% endif %}> Es el mismo chico</label>
                 {% endif %}
-                {% if not person.person_id %}
-                <label><input type="radio" name="decision-{{ person.id }}" value="crear" {% if person.decision == 'crear' %}checked{% endif %}> Crear un legajo separado</label>
+                {% if not person.person_id and (person.candidates or person.related or person.siblings) %}
+                <input type="hidden" name="identidad-{{ person.id }}" value="1">
+                <label><input type="radio" name="decision-{{ person.id }}" value="crear" {% if person.separate_confirmed %}checked{% endif %}> Son personas diferentes</label>
+                {% elif not person.person_id and person.needs_review %}
+                <label><input type="radio" name="decision-{{ person.id }}" value="crear" {% if person.decision=="crear" %}checked{% endif %}> Registrar al chico</label>
                 {% endif %}
-                <label><input type="radio" name="decision-{{ person.id }}" value="pendiente" {% if person.decision == 'pendiente' %}checked{% endif %}> Revisar más tarde</label>
+                {% if person.needs_review or person.person_id or person.candidates or person.related or person.siblings %}
+                <label><input type="radio" name="decision-{{ person.id }}" value="pendiente" {% if person.decision == 'pendiente' %}checked{% endif %}> Revisar más adelante</label>
                 <label><input type="radio" name="decision-{{ person.id }}" value="omitir" {% if person.decision == 'omitir' %}checked{% endif %}> Omitir</label>
+                {% endif %}
               </div>
               {% endif %}
               {% for account in person.accounts %}
@@ -148,7 +194,7 @@
                   </select>
                 </label>
                 <label class="field">Modalidad de {{ row.proposed.period_label }}
-                  <select name="modalidad-{{ row.id }}">
+                  <select name="modalidad-{{ row.id }}" data-original-mode="{{ row.modality }}">
                     <option value="">Sin modalidad individual</option>
                     <option value="mes" {% if row.modality == 'mes' %}selected{% endif %}>Confirmar mes</option>
                     <option value="temporada" {% if row.modality == 'temporada' %}selected{% endif %}>Confirmar temporada completa</option>
@@ -158,10 +204,11 @@
               {% endfor %}
               <p class="hint">Elegí mes en cada fila para acuerdos separados. La temporada cubre el grupo y turno elegidos. También incluye las filas de ese grupo sin turno ({{ person.coverage }}).</p>
               {% for account in person.accounts if account.key %}
-              <label class="choice-row"><input type="checkbox" name="consolidar-{{ person.id }}" value="{{ account.key }}" {% if account.key == person.draft.consolidate %}checked{% endif %}> Confirmo reemplazar los meses de {{ account.label }} por una temporada y trasladar sus movimientos.</label>
+              {% if account.missing %}<label class="check"><input type="checkbox" name="ampliar-{{ person.id }}" value="1" {% if person.draft.extend=='1' %}checked{% endif %}> Confirmo agregar {{ account.missing|join(', ') }} a los meses contratados.</label>{% endif %}
+              <label class="choice-row"><input type="checkbox" name="consolidar-{{ person.id }}" value="{{ account.key }}" {% if account.key == person.draft.consolidate %}checked{% endif %}> Confirmo reemplazar los meses de {{ account.label }} por una temporada y conservar sus pagos.</label>
               {% endfor %}
               {% if person.accounts|selectattr('money')|list %}
-              <label class="field">Nuevo acuerdo de temporada para conciliar los movimientos (solo al consolidar)
+              <label class="field">Precio de la temporada completa (solo si unificás los meses)
                 <input name="acuerdo-{{ person.id }}" value="{{ person.draft.new_total or '' }}" inputmode="decimal">
               </label>
               {% endif %}
@@ -189,21 +236,28 @@
           <p class="note">No hay chicos en esta vista.</p>
           {% endfor %}
         </div>
+        {% if not attention %}</details>{% endif %}
+        {% endif %}
+        {% endfor %}
+        {% if not people %}<p class="note">No hay casos individuales en esta vista.</p>{% endif %}
         <div class="pager">
           {% if page > 1 %}<a class="btn" href="{{ url_for('transfer.preview', batch_id=batch.id, vista=filters.vista, q=filters.q, pagina=page-1) }}">Anterior</a>{% endif %}
           {% if page < pages %}<a class="btn" href="{{ url_for('transfer.preview', batch_id=batch.id, vista=filters.vista, q=filters.q, pagina=page+1) }}">Siguiente</a>{% endif %}
         </div>
-        <div class="form-actions">
-          <button class="btn btn-primary" type="submit">Importar registros aprobados</button>
-          <a class="btn" href="{{ url_for('transfer.finance', origen='analisis', lote=batch.id, volver_vista=filters.vista, volver_q=filters.q, volver_pagina=page) }}">Revisar pagos importados</a>
-        </div>
-        <p class="hint">La revisión muestra las cuentas de importaciones ya confirmadas. Primero incorporá el legajo y confirmá la inscripción para conciliar sus importes.</p>
-        <p class="hint">Los chicos nuevos se incorporan. Los que no cambiaron se dejan como están. Lo que hay que revisar queda pendiente y no frena al resto. Antes de guardar se hace un respaldo.</p>
+        <p class="hint">Se guarda una copia antes de importar. Las dudas pendientes conservan los datos originales.</p>
       </form>
     </section>
     {% endif %}
   </div>
 </div>
+{% if batch.status != 'incompatible' %}
+<footer class="review-dock">
+  <div><strong data-review-total data-prior-admin="{{ previous_admin }}" data-previous="{{ previous }}" aria-live="polite"></strong>
+    <small data-admin-summary data-enrollments="{{ cards.meses+cards.temporadas }}" data-exceptions="{{ cards.pendientes }}"></small></div>
+  <a class="btn" href="{{ url_for('transfer.finance', origen='analisis', lote=batch.id, volver_vista=filters.vista, volver_q=filters.q, volver_pagina=page) }}">Revisar pagos importados</a>
+  <button class="btn btn-primary" type="submit" form="confirm-file" data-final>Importar registros aprobados</button>
+</footer>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/import.js', v=app_version) }}" defer></script>

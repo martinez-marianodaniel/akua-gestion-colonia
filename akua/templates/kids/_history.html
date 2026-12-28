@@ -1,0 +1,64 @@
+<section class="card account-history">
+{% if ledger.moves or ledger.administrative %}
+<details class="season-action" data-season-history open>
+  <summary>Historial de la temporada{% if ledger.moves %} ({{ ledger.moves|length }}){% endif %}</summary>
+  {% for item in ledger.administrative if item.id in ledger.active_confirmations %}
+  <p class="current-confirmation">{{ item.period }} · {{ 'Pago completo confirmado' if item.kind=='completo' else 'Seña confirmada' }} · Monto desconocido</p>
+  {% endfor %}
+  {% if ledger.moves %}
+  <div class="ledger-wrap"><table class="ledger">
+    <thead><tr><th>Período y detalle</th><th>Fecha</th><th>Medio</th><th class="num">Importe</th><th>Estado</th><th>Recibo</th><th>Acciones</th></tr></thead>
+    <tbody>{% for m in ledger.moves %}{% set p = m.payment %}{% set mov = ledger.movement_views[p.id] %}
+    <tr><td><details><summary>{{ m.period }} · {{ m.concept }}</summary>
+      <p>Pago #{{ p.id }} {{ p.concept_detail }} · {{ (p.notes or 'Sin observaciones')|replace('Conciliación histórica · ', 'Pago anterior · ', 1) if (p.notes or '').startswith('Conciliación histórica · ') and p.id in ledger.administrative|selectattr('action','equalto','conciliar')|map(attribute='payment_id') else (p.notes or 'Sin observaciones') }}</p>
+      {% for source in m.sources %}<p>{{ source }}</p>{% endfor %}
+      {% if p.void_reason %}<p>Motivo de anulación · {{ p.void_reason }} · {{ mov.voided_label }}</p>{% endif %}
+      <a href="{{ url_for('kids.detail',person_id=kid.id,inscripcion=p.enrollment_id,**filters.query()) }}#pagos">Ver cuenta</a>
+    </details></td><td>{{ 'Fecha sin informar' if m.date=='Sin informar' else m.date }}</td><td>{{ 'Medio sin informar' if m.method=='Sin informar' else m.method }}</td><td class="num">{{ ars(p.amount_cents) }}</td>
+    <td><span class="badge badge-{{ p.status }}">{{ 'Confirmado' if p.status=='confirmado' else 'Anulado' }}</span></td>
+    <td>{% if p.receipt %}<a target="_blank" rel="noopener" href="{{ url_for('payments.show_receipt',person_id=kid.id,payment_id=p.id) }}">Recibo #{{ mov.receipt_number }}</a>{% else %}Sin recibo{% endif %}</td>
+              <td class="row-actions">
+                {% if mov.receipt_number %}
+                <a class="btn btn-small icon-btn" href="{{ url_for('payments.show_receipt', person_id=kid.id, payment_id=mov.id) }}" target="_blank" rel="noopener">{% include "kids/_icon_ver.html" %} Ver</a>
+                <a class="btn btn-small icon-btn" href="{{ url_for('payments.show_receipt', person_id=kid.id, payment_id=mov.id) }}" target="_blank" rel="noopener">{% include "kids/_icon_imprimir.html" %} Imprimir</a>
+                <a class="btn btn-small icon-btn" href="{{ url_for('payments.show_receipt', person_id=kid.id, payment_id=mov.id, descarga=1) }}">{% include "kids/_icon_guardar.html" %} Guardar</a>
+                {% else %}
+                <form method="post" action="{{ url_for('payments.create_receipt', person_id=kid.id, payment_id=mov.id) }}">
+                  {% include "kids/_hidden_filters.html" %}
+                  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+                  <button class="btn btn-small" type="submit">{% if mov.voided %}Generar recibo anulado{% else %}Generar recibo{% endif %}</button>
+                </form>
+                {% endif %}
+                {% if not mov.voided %}
+                <button class="btn btn-small btn-danger" type="button" data-anular
+                  data-payment-id="{{ mov.id }}"
+                  data-action="{{ url_for('payments.void_movement', person_id=kid.id, payment_id=mov.id) }}"
+                  data-importe="{{ mov.amount_label }}"
+                  data-concepto="{{ mov.concept_label }}"
+                  data-recibo="{{ mov.receipt_number or 'Sin recibo' }}"
+                  data-despues="{{ mov.void_balance_label }}"
+                  {% if void_form and void_form.payment_id == mov.id %}data-abierta data-motivo="{{ void_form.reason }}" data-error="{{ void_form.error }}"{% endif %}>Anular pago</button>
+                {% endif %}
+              </td>
+            </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</details>
+{% else %}
+<div class="history-empty"><h3>Historial de la temporada</h3><p class="quiet">Todavía no hay pagos.</p></div>
+{% endif %}
+{% include "kids/_historical.html" %}
+{% if ledger.administrative %}
+  <details class="audit-log">
+    <summary>Ver confirmaciones y datos del Excel</summary>
+    {% for item in ledger.administrative %}
+    <details class="event-row">
+      <summary>{{ item.period }} · {{ {'confirmar':'Pago confirmado con monto desconocido','revertir':'Se deshizo la confirmación','conciliar':'Monto registrado'}[item.action] }} · {{ 'Pago completo' if item.kind=='completo' else 'Seña' }}{% if item.payment_id %} · Pago #{{ item.payment_id }}{% endif %}</summary>
+      <p>Registro #{{ item.id }} · {{ item.created_at }} UTC · {{ item.reason }}</p>
+      {% for line in item.origins %}<p>{{ line }}</p>{% endfor %}
+    </details>
+    {% endfor %}
+  </details>
+{% endif %}
+</section>

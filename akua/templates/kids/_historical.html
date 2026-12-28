@@ -1,0 +1,61 @@
+{% set h=ledger.historical %}
+{% macro fields(action) %}
+  {% include 'kids/_season_fields.html' %}
+  <input type="hidden" name="accion" value="{{ action }}">
+  <input type="hidden" name="historial" value="{{ ledger.last_event }}">
+{% endmacro %}
+{% set target=url_for('payments.season_operation',person_id=kid.id) %}
+{% if h and h.action=='confirmar' %}
+<details class="season-action admin-action">
+  <summary>Completar monto del pago anterior · {{ cuenta.period_label }}</summary>
+  <form method="post" action="{{ target }}">
+    {{ fields('cuantificar') }}
+    {% if h.kind=='completo' %}
+    <p>Ingresá el total recibido por esta cuenta, incluida la seña. {% if cuenta.movements %}Ya hay {{ cuenta.paid_label }} registrados. Solo se suma la diferencia que confirmes.{% endif %}</p>
+    {% else %}<p>Indicá el importe de la seña que verificaste.</p>{% endif %}
+    <div class="season-inputs">
+      <label class="field">{{ 'Total recibido' if h.kind=='completo' else 'Seña' }} ($)
+        <input inputmode="decimal" name="importe" required>
+      </label>
+      {% if cuenta.movements %}
+      <label class="field">¿Cómo querés registrar el monto?
+        <select name="vinculo" required>
+          <option value="" selected disabled>Elegir</option>
+          <option value="nuevo">Registrar {{ 'solo la diferencia' if h.kind=='completo' else 'la seña' }}</option>
+          {% for m in cuenta.movements if not m.voided %}
+          <option value="{{ m.id }}">Ya registrado · #{{ m.id }} · {{ m.amount_label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <label class="field">Cómo lo verificaste<input name="motivo" required maxlength="500"></label>
+    </div>
+    <button class="btn btn-primary" name="confirmo" value="1">Confirmar importe del pago</button>
+  </form>
+</details>
+{% endif %}
+{% if h %}
+<details class="season-action admin-action">
+  <summary>Deshacer confirmación de pago</summary>
+  <form method="post" action="{{ target }}">
+    {{ fields('revertir') }}
+    <p>Los pagos registrados se conservan. Si corresponde, anulalos desde el historial.</p>
+    <div class="season-inputs"><label class="field">Motivo<input name="motivo" required maxlength="500"></label></div>
+    <button class="btn btn-danger" name="confirmo" value="1">Deshacer confirmación</button>
+  </form>
+</details>
+{% elif ledger.history_origin and not ledger.deferred and not ledger.partial and (cuenta.balance_cents==none or cuenta.balance_cents>0) %}
+<details class="season-action admin-action">
+  <summary>Confirmar pago anterior con monto desconocido · {{ cuenta.period_label }}</summary>
+  <form method="post" action="{{ target }}">
+    {{ fields('historico') }}
+    <p>La confirmación queda en el historial. No se suma a la recaudación ni se genera un recibo.</p>
+    <div class="case-options">
+      <label><input type="radio" name="tipo" value="completo" required> Pagó el período completo</label>
+      <label><input type="radio" name="tipo" value="sena" required> Pagó solamente la seña</label>
+    </div>
+    <div class="season-inputs"><label class="field">Cómo lo verificaste<input name="motivo" required maxlength="500"></label></div>
+    <button class="btn btn-primary" name="confirmo" value="1">Confirmar sin indicar el monto</button>
+  </form>
+</details>
+{% endif %}

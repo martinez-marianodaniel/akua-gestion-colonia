@@ -8,8 +8,6 @@
   {% set received=health.values.delivery_status=='recibida' %}
   {% include "kids/_tab_ficha_consulta.html" %}
   {% with pid=kid.id %}{% include "_family.html" %}{% endwith %}
-  <h3>Documentos e impresión</h3>
-  {% include "kids/_recepcion.html" %}
   {% endif %}
   <details class="quiet-action pdf-actions"><summary>Ver, imprimir o guardar la ficha en PDF</summary>
   <div class="doc-actions">
@@ -89,17 +87,7 @@
         </div>
       </section>
       <section class="health-section">
-        <h3>Documento firmado</h3>
-        <dl class="facts">
-          <div><dt>Estado</dt><dd>{{ kid.medical_label }}</dd></div>
-          {% if health.values.delivery_status == 'recibida' %}
-          <div><dt>Recepción</dt><dd>{{ health.values.recorded_label or 'Sin fecha' }}</dd></div>
-          <div><dt>Procedencia</dt><dd>{{ health.values.reception_kind_label }}</dd></div>
-          {% endif %}
-        </dl>
-        {% if health.reception_review %}<p class="note" role="status">{{ health.reception_review }}</p>{% endif %}
-        <p class="note">La recepción se confirma en la consulta de la ficha, verificando el chico, la temporada y la firma. Guardar estos datos no la cambia. <a href="{{ url_for('kids.detail', person_id=kid.id, **filters.query()) }}#ficha">Volver a la consulta</a></p>
-        <label class="field"><span class="field-line">Procedencia de la información</span>
+        <label class="field"><span class="field-line">Origen de los datos</span>
           <select name="source">
             <option value="papel" {% if health.values.source == 'papel' %}selected{% endif %}>Ficha en papel</option>
             <option value="carga_manual" {% if health.values.source != 'papel' %}selected{% endif %}>Carga en el sistema</option>
@@ -109,7 +97,7 @@
       </section>
       <section class="health-section wide">
         <h3>Enfermedades que padece o padeció</h3>
-        <p class="quiet">Elegí Sí, No o Sin informar. Una casilla sin elegir no significa que no la tuvo.</p>
+        <p class="quiet">Elegí Sí o No para cada enfermedad. Si no tenés el dato, marcá Sin informar.</p>
         <div class="condition-grid">
           {% for code, label in health.conditions %}
           <div class="condition">
@@ -186,12 +174,12 @@
           </select>
           {% if health.errors.get('signer_id') %}<span class="field-error">{{ health.errors.signer_id }}</span>{% endif %}
         </label>
-        <p class="note">{% if health.values.delivery_status == 'recibida' %}La recepción ya está verificada. El adulto firmante no se cambia desde esta ficha.{% else %}Guardar no firma la ficha. La firma queda en el documento físico.{% endif %}</p>
+        <p class="note">{% if health.values.delivery_status == 'recibida' %}La recepción ya está verificada. Para cambiar quién firmó, actualizá la recepción.{% else %}Guardar no firma la ficha. La firma queda en el documento físico.{% endif %}</p>
       </section>
     </div>
     <div class="form-actions">
       <a class="btn" href="{{ url_for('kids.detail', person_id=kid.id, **filters.query()) }}#ficha">Volver a la consulta</a>
-      <button class="btn" type="submit" name="guardar" value="parcial">Guardar parcial</button>
+      <button class="btn" type="submit" name="guardar" value="parcial">Guardar para seguir después</button>
       <button class="btn btn-primary" type="submit" name="guardar" value="completa">Marcar información cargada</button>
     </div>
   </form>

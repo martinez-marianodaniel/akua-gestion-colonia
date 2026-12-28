@@ -14,7 +14,7 @@
       {% if kid.record_status == "baja" %}<p><span class="badge badge-baja">De baja</span></p>{% endif %}
     </div>
   </div>
-  <p><span class="badge badge-{{ kid.medical_code }}">{{ 'Documento firmado recibido' if kid.medical_code=='recibida' else 'Documento firmado pendiente' }}</span>{% if kid.medical_content_label %} <span class="badge badge-{{ kid.medical_content_code }}">{{ kid.medical_content_label }}</span>{% endif %}</p>
+  <p><span class="badge badge-{{ 'recibida' if kid.medical_code=='recibida' else 'no_entregada' }}">{{ 'Documento firmado recibido' if kid.medical_code=='recibida' else 'Documento firmado pendiente' }}</span>{% if kid.medical_content_label %} <span class="badge badge-incompleto">{{ kid.medical_content_label }}</span>{% endif %}</p>
   {% if kid.enrollments %}
   <ul class="enroll-mini">
     {% for en in kid.enrollments %}

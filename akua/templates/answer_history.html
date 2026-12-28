@@ -5,10 +5,10 @@
 <main class="safe-page">
 {% if origin %}<a href="{{ url_for('responses.index', desde=origin.id if origin else none) }}">Volver a formularios</a>{% endif %}
 <h1>Respuesta #{{ row.id }} · {{ row.state }}</h1>
-<p>{{ row.origin }} · Ingreso {{ row.received_at }} UTC · Revisión {{ row.reviewed_at or 'Sin revisión' }}{% if row.reviewed_at %} UTC{% endif %}</p>
+<p>{{ row.origin }} · Ingreso {{ row.received_at }} UTC · {{ 'Revisión ' ~ row.reviewed_at if row.reviewed_at else 'Sin revisar' }}{% if row.reviewed_at %} UTC{% endif %}</p>
 {% for version in versions %}<p class="origin-ids">Google · {{ version.submitted }} · Formulario {{ version.form_id }} · Envío {{ version.remote_id }}</p>{% endfor %}
 {% for review in reviews %}
-<details class="safe-card" open><summary>{{ {'parcial':'Incorporación parcial','descartar':'Descartar lo pendiente','conservar':'Conservar datos actuales','aplicar':'Aplicar selección'}[review.action] }} · {{ review.date }} UTC</summary>
+<details class="safe-card" open><summary>{{ {'parcial':'Se guardó parte de la respuesta','descartar':'Descartar lo pendiente','conservar':'Conservar datos actuales','aplicar':'Aplicar selección'}[review.action] }} · {{ review.date }} UTC</summary>
 {% for prefix,decision in review.decisions.items() %}
 <p>{{ 'Tutor' if prefix=='tutor_' else 'Segundo responsable' }} · {{ decision.mode or 'Selección individual' }}{% if decision.applied_to %} · Adulto {{ decision.applied_to }}{% endif %}{% if decision.shared %} · Cambio compartido confirmado en {{ decision.scope }} legajos{% endif %}</p>
 {% endfor %}

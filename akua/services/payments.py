@@ -143,7 +143,7 @@ def validate_payment(form, enrollment: Enrollment) -> tuple[dict, dict[str, str]
             ceiling = balance_cents(enrollment.agreed_total_cents, paid)
             if ceiling is not None and ceiling < 0:
                 errors["amount"] = (
-                    "Lo abonado ya supera el importe acordado. Anulá el movimiento de más antes de cargar otro."
+                    "Lo abonado supera el precio acordado. Anulá el pago de más antes de cargar otro."
                 )
             elif ceiling is not None and amount > ceiling:
                 from akua.services.format import format_ars
@@ -196,16 +196,27 @@ def find_payment_by_key(session, client_key: str) -> Payment | None:
     return session.scalar(select(Payment).where(Payment.client_key == client_key))
 
 
-def register_payment(session, enrollment: Enrollment, cleaned: dict) -> Payment:
+def register_payment(session, enrollment: Enrollment, cleaned: dict, *, additional_deposit=False, historical_id=None) -> Payment:
+    from akua.services.historical import latest
+    event = latest(session, enrollment.id)
+    if event and event["action"]=="conciliar" and event["kind"]=="completo" and enrollment.agreed_total_cents is None:
+        prior = session.get(Payment,event["payment_id"])
+        if prior and prior.status=="confirmado":
+            raise PaymentRejected({"amount":"El pago completo ya está registrado. Revisá el precio acordado antes de cobrar."})
+    if event and event["action"]=="confirmar" and historical_id!=event["id"]:
+        raise PaymentRejected({"amount":"Hay un pago anterior con monto desconocido. Revisalo antes de cobrar."})
     session.refresh(enrollment)
     session.expire(enrollment, ["payments"])
     paid, _sena, _other = confirmed_figures(enrollment)
     ceiling = balance_cents(enrollment.agreed_total_cents, paid)
-    if ceiling is not None and cleaned["amount_cents"] > ceiling:
+    extra = (additional_deposit and ceiling == 0 and enrollment.modality == "temporada"
+             and cleaned["concept"] == "sena" and cleaned.get("period_id")
+             and (cleaned.get("operation_key") or "").startswith("excel-temporada-"))
+    if ceiling is not None and cleaned["amount_cents"] > ceiling and not extra:
         from akua.services.format import format_ars
 
         if ceiling < 0:
-            message = "Lo abonado ya supera el importe acordado. Anulá el movimiento de más antes de cargar otro."
+            message = "Lo abonado supera el precio acordado. Anulá el pago de más antes de cargar otro."
         else:
             message = f"Supera el saldo pendiente de {format_ars(ceiling)}."
         raise PaymentRejected({"amount": message})
@@ -215,6 +226,8 @@ def register_payment(session, enrollment: Enrollment, cleaned: dict) -> Payment:
         enrollment_id=enrollment.id,
         amount_cents=cleaned["amount_cents"],
         paid_on=cleaned["paid_on"],
+        period_id=cleaned.get("period_id") or enrollment.period_id,
+        operation_key=cleaned.get("operation_key"),
         concept=cleaned["concept"],
         concept_detail=cleaned["concept_detail"],
         method=cleaned["method"],
@@ -238,7 +251,7 @@ def register_payment(session, enrollment: Enrollment, cleaned: dict) -> Payment:
 def void_payment(payment: Payment, reason: str) -> str | None:
     text = " ".join(reason.split())
     if payment.status == "anulado":
-        return "Ese movimiento ya estaba anulado."
+        return "Ese pago ya estaba anulado."
     if not text:
         return "Escribí el motivo de la anulación."
     if len(text) > 500:
@@ -349,21 +362,25 @@ def _account_snapshot(session, payment: Payment) -> dict:
     if payment.concept == "otro" and detail:
         concept = f"{concept}: {detail}"
     dni = "".join(ch for ch in (person.dni or "") if ch.isdigit())
+    period_label = period_full(enrollment.modality, enrollment.period.label if enrollment.period else None)
+    if payment.period_id and enrollment.modality == "temporada":
+        from akua.models import Period
+        period_label = session.get(Period, payment.period_id).label
     return {
         "captured": "confirmacion",
         "enrollment_id": enrollment.id,
-        "paid_on": payment.paid_on.isoformat(),
+        "paid_on": payment.paid_on.isoformat() if payment.paid_on else None,
         "child_name": f"{person.last_name}, {person.first_name}",
         "dni": dni or None,
         "dni_label": format_dni(dni) if dni else "",
         "legajo": person.id,
         "season": enrollment.season.name,
         "group": enrollment.group.label,
-        "period": period_full(enrollment.modality, enrollment.period.label if enrollment.period else None),
+        "period": period_label,
         "shift": SHIFT_LABELS.get(enrollment.shift, enrollment.shift),
         "modality": MODALITY_LABELS.get(enrollment.modality, enrollment.modality),
         "concept": concept,
-        "method": METHOD_LABELS.get(payment.method, payment.method),
+        "method": METHOD_LABELS.get(payment.method, "Sin informar"),
         "amount_cents": payment.amount_cents,
         "agreed_cents": agreed,
         "paid_cents": paid,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -47,7 +47,12 @@ class DocumentRow:
     status: str
     status_label: str
     current: bool
-    media_type: str
+    media_type: str | None
+    physical: bool
+    received: str
+    signer: str
+    signature: str
+    attached: str
     season_id: int
     season_label: str
     supports_reception: bool
@@ -90,40 +95,79 @@ def add_document(session: Session, data_dir: Path, person_id: int, form, upload)
     notes = _clip(form.get("notes") or "", 500)
     if description is None or notes is None:
         return "La descripción o las observaciones son demasiado largas.", None, None
+    medium = form.get("medium", "digital")
+    if medium not in ("papel", "digital", "ambos"):
+        return "Elegí cómo se recibió el documento.", None, None
+    if kind=="ficha_firmada" and "medium" in form:
+        return "Registrá la ficha firmada desde Ficha médica para verificar la recepción.", None, None
+    received = (form.get("received_on") or "").strip()
+    signer = _clip(form.get("signer") or "", 120)
+    signature = form.get("signature", "sin_informar")
+    if signer is None or signature not in ("sin_informar", "pendiente", "verificada"):
+        return "Revisá quién firmó y el estado de la firma.", None, None
+    if not received and (medium!="digital" or signature!="sin_informar" or signer):
+        return "Indicá la fecha de recepción del documento.", None, None
+    try:
+        day = date.fromisoformat(received) if received else None
+    except ValueError:
+        return "Revisá la fecha de recepción.", None, None
+    if day and day>date.today():
+        return "La fecha de recepción no puede ser posterior a hoy.", None, None
+    if kind=="ficha_firmada" and (day or signer or signature!="sin_informar"):
+        return "La firma se verifica desde Ficha médica.", None, None
+    if medium=="papel" and getattr(upload, "filename", ""):
+        return "Para adjuntar el archivo, elegí Documento físico con copia digital.", None, None
+    now = datetime.now(timezone.utc)
+    row = StoredDocument(person_id=person_id, season_id=season.id, kind=kind,
+        description=description, notes=notes, physical=int(medium!="digital"),
+        received_on=day, signer=signer, signature=signature, status="activo",
+        created_at=now, updated_at=now)
+    path = None
+    if medium!="papel":
+        error, path = _save_copy(data_dir, row, upload)
+        if error:
+            return error, None, None
+    session.add(row)
+    try:
+        session.flush()
+    except Exception:
+        discard_file(path)
+        raise
+    return "", path, row
+
+
+def _save_copy(data_dir, row, upload):
     read = _read_upload(upload)
     if isinstance(read, str):
-        return read, None, None
+        return read, None
     payload, suffix, media = read
-    stored_name = f"{uuid4().hex}.{suffix}"
-    folder = _folder(data_dir, person_id)
-    folder.mkdir(parents=True, exist_ok=True)
-    path = (folder / stored_name).resolve()
-    if path.parent != folder.resolve():
-        return "No se pudo guardar el archivo.", None, None
-    now = datetime.now(timezone.utc)
-    row = StoredDocument(
-        person_id=person_id,
-        season_id=season.id,
-        kind=kind,
-        description=description,
-        notes=notes,
-        label=_label(upload),
-        stored_name=stored_name,
-        media_type=media,
-        byte_size=len(payload),
-        status="activo",
-        withdraw_reason="",
-        created_at=now,
-        updated_at=now,
-    )
+    name = f"{uuid4().hex}.{suffix}"
+    folder = _folder(data_dir, row.person_id)
+    path = folder / name
     try:
+        folder.mkdir(parents=True, exist_ok=True)
+        if folder.resolve()!=folder.absolute():
+            return "Revisá la carpeta de documentos.", None
+        if path.exists():
+            raise FileExistsError
         path.write_bytes(payload)
+    except FileExistsError:
+        return "No se pudo reservar el archivo.", None
     except OSError:
         discard_file(path)
-        return "No se pudo guardar el archivo.", None, None
-    session.add(row)
-    session.flush()
-    return "", path, row
+        return "No se pudo guardar el archivo.", None
+    row.stored_name, row.media_type, row.byte_size = name, media, len(payload)
+    row.label = _label(upload)
+    row.updated_at = row.attached_at = datetime.now(timezone.utc)
+    return "", path
+
+
+def attach_copy(session, data_dir, person_id, document_id, upload):
+    row = _owned(session, person_id, document_id)
+    if (not row or row.status!="activo" or not row.physical
+            or row.stored_name or row.kind=="ficha_firmada"):
+        return "Este documento no admite agregar una copia.", None
+    return _save_copy(data_dir, row, upload)
 
 
 def replace_document(
@@ -132,7 +176,7 @@ def replace_document(
     if form.get("confirmo") != "1":
         return "Confirmá el reemplazo para continuar.", None
     current = _owned(session, person_id, document_id)
-    if current is None or current.status != "activo":
+    if current is None or current.status != "activo" or not current.stored_name:
         return "Ese documento no se puede reemplazar.", None
     posted = {
         "kind": (form.get("kind") or current.kind).strip(),
@@ -140,6 +184,8 @@ def replace_document(
         "notes": form.get("notes") or "",
         "season_id": (form.get("season_id") or str(current.season_id)).strip(),
     }
+    if posted["kind"]!=current.kind or posted["season_id"]!=str(current.season_id):
+        return "El reemplazo debe conservar el tipo y la temporada.", None
     message, path, newer = add_document(session, data_dir, person_id, posted, upload)
     if message:
         return message, path
@@ -150,6 +196,9 @@ def replace_document(
     if not (form.get("notes") or "").strip():
         newer.notes = current.notes
     now = datetime.now(timezone.utc)
+    if current.physical:
+        newer.physical, newer.received_on = 1, current.received_on
+        newer.signer, newer.signature = current.signer, current.signature
     current.status = "reemplazado"
     current.replaced_by_id = newer.id
     current.withdraw_reason = _clip(form.get("withdraw_reason") or "", 500) or ""
@@ -294,4 +343,9 @@ def _view(row: StoredDocument, season_label: str, supports_reception: bool) -> D
         season_id=row.season_id,
         season_label=season_label,
         supports_reception=supports_reception,
+        physical=bool(row.physical),
+        received=format_date(row.received_on) if row.received_on else "",
+        signer=row.signer,
+        signature=row.signature,
+        attached=format_date(row.attached_at.date()) if row.attached_at else "",
     )

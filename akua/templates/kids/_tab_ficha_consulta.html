@@ -4,17 +4,17 @@
 {% set show_edit = health.values.content_state!='cargada' and not pending and (done or not family.link or (family.invite and not family.connected)) %}
 <div class="medical-status">
   <div><span>Formulario familiar</span><strong data-family-state>{{ 'Recibido para revisar' if pending else 'Incorporado' if done and done[0].state=='aplicada' else 'Revisado sin cambios' if done else 'Pendiente de respuesta' if family.invite else 'Sin preparar' }}</strong></div>
-  <div><span>Información médica</span><strong>{{ {'cargada':'Datos cargados','parcial':'Datos parciales'}.get(health.values.content_state,'Sin cargar') }}</strong></div>
-  <div><span>Documento firmado</span><strong>{{ 'Recibido' if received else 'Pendiente de recepción' }}</strong></div>
+  <div><span>Información médica</span><strong {% if health.values.content_state!='cargada' %}class="badge badge-incompleto"{% endif %}>{{ {'cargada':'Datos cargados','parcial':'Datos parciales'}.get(health.values.content_state,'Sin cargar') }}</strong></div>
+  <div><span>Documento firmado</span><strong class="badge badge-{{ 'recibida' if received else 'no_entregada' }}">{{ 'Recibido' if received else 'Pendiente de recepción' }}</strong></div>
   <div data-next-step {% if pending %}data-reviews{% endif %}>
   {% if pending %}<a class="btn btn-primary" href="{{ url_for('responses.review',rid=pending[0].id,desde=kid.id) }}">Revisar respuesta recibida{% if pending|length>1 %} · {{ pending|length }} pendientes{% endif %}</a>
   {% elif not done and not family.invite and family.link %}<button class="btn btn-primary" type="button" data-go-family>Enviar formulario</button>
   {% elif not done and family.invite and family.connected %}<button class="btn btn-primary" type="button" data-search-family>Buscar respuestas</button>
   {% elif show_edit %}<a class="btn btn-primary" href="{{ edit_url }}" aria-label="Completar información médica">Completar información</a>
-  {% elif not received %}<button class="btn btn-primary" type="button" data-go-reception>Registrar ficha firmada</button>
   {% else %}<button class="btn" type="button" data-go-complete>Ver ficha completa</button>{% endif %}
   </div>
 </div>
+{% include "kids/_recepcion.html" %}
 <section class="card medical-summary">
 <div class="section-row"><h3>Resumen médico</h3><span class="quiet">{{ health.pending_label or '0 respuestas sin informar' }}</span></div>
 <dl class="medical-facts">

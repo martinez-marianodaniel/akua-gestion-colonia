@@ -18,7 +18,9 @@
   --focus: #087cb9;
   --btn-bg: #064a83;
   --btn-ink: #f5faff;
-  --good: #0e7a4b;
+  --review: #63349a;
+  --review-bg: #f1e9ff;
+  --good: #09643d;
   --good-bg: #e5f6ee;
   --warn: #8a5a00;
   --warn-bg: #fff4d6;
@@ -56,6 +58,8 @@
   --focus: #49c5e8;
   --btn-bg: #49c5e8;
   --btn-ink: #062033;
+  --review: #dfc2ff;
+  --review-bg: #35244c;
   --good: #8ee0b8;
   --good-bg: #123528;
   --warn: #f0cc7a;

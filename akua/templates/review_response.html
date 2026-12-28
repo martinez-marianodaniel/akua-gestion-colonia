@@ -12,8 +12,9 @@
 <p>Legajo propuesto · <a href="/chicos/{{ person.id }}#ficha">{{ person.id }} · {{ person.last_name }}, {{ person.first_name }}</a> · DNI {{ person.dni or 'pendiente' }} · Nacimiento {{ person.birth_date.strftime('%d/%m/%Y') if person.birth_date else 'sin informar' }}</p>
 {% if current.delivery_status=='recibida' %}<p class="warn-box">Ya hay una ficha firmada. Revisá los cambios médicos desde el legajo.</p>{% endif %}
 {% elif not warning %}<form class="safe-card">{% if origin %}<input type="hidden" name="desde" value="{{ origin.id }}">{% endif %}<label>Sin coincidencia. Número de legajo para comparar *<input name="legajo" type="number" min="1" required></label><button class="btn">Comparar</button></form>{% endif %}
+<p role="status" data-review-loading>Preparando revisión…</p>
 {% if person and prefixes %}
-<form method="get" class="safe-card" data-targets>
+<form method="get" class="safe-card" data-targets inert>
 <input type="hidden" name="legajo" value="{{ person.id }}">
 {% if origin %}<input type="hidden" name="desde" value="{{ origin.id }}">{% endif %}
 <div class="section-row"><h2>Responsables</h2>
@@ -26,16 +27,16 @@
 {% for link in person.guardian_links %}
 <option value="{{ link.guardian_id }}" {% if link.guardian_id==meta.id %}selected{% endif %}>Comparar con {{ link.guardian.full_name }} · {{ link.guardian.dni or 'Sin DNI' }}{{ ' · Principal' if link.is_primary }}</option>
 {% endfor %}
-<option value="nuevo" {% if not meta.id %}selected{% endif %}>Otro responsable · Crear vínculo nuevo</option></select></label>
+<option value="nuevo" {% if not meta.id %}selected{% endif %}>Agregar otro responsable</option></select></label>
 {% if meta.shared>1 %}<p class="warn-box">Tutor compartido con otros chicos. Sus datos afectan {{ meta.shared }} legajos. El parentesco corresponde solo a este chico.</p>{% endif %}
-{% if meta.different %}<p class="warn-box">La identidad declarada difiere de la registrada. Verificá el nombre y el DNI.</p>{% endif %}
+{% if meta.different %}<p class="warn-box">Los datos de la respuesta no coinciden con los del legajo. Verificá el nombre y el DNI.</p>{% endif %}
 {% if meta.extend %}<p>Coincide el DNI del tutor. Verificá el nombre completo.</p>{% endif %}
 </div>
 {% endfor %}
 <div class="answer-line"><button class="btn">Actualizar comparación</button><span class="quiet">Si cambiás el adulto, actualizá la comparación antes de marcar sus datos.</span></div>
 </form>
 {% endif %}
-<form method="post" class="safe-card" data-review="{{ rid }}-{{ person.id if person else 0 }}">
+<form method="post" class="safe-card" data-review="{{ rid }}-{{ person.id if person else 0 }}" inert>
 <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="sello" value="{{ stamp }}">
 <input type="hidden" name="legajo" value="{{ person.id if person else '' }}">
 {% if person %}
@@ -44,7 +45,7 @@
 <div class="adult-row">
 <label>{{ 'Respuesta de' if prefix=='tutor_' else 'Segundo responsable' }} · {{ data.get(prefix+'name') or 'Sin nombre' }}
 <select name="{{ prefix }}modo" data-adult-mode="{{ prefix }}">
-<option value="">{{ 'Elegí cómo resolverlo si marcás sus datos' if meta.verify else 'Aplicar solo los campos que marque' }}</option>
+<option value="">{{ 'Elegí cómo resolverlo si marcás sus datos' if meta.verify else 'Actualizar solo los datos que marque' }}</option>
 <option value="conservar">Conservar los datos actuales</option>
 {% if meta.id %}<option value="mismo">Verifiqué que es {{ current[prefix+'name'] }}. Corregir los datos marcados</option>
 {% else %}<option value="nuevo">Verifiqué al nuevo responsable. Vincular sin reemplazar a otro</option>{% endif %}
@@ -53,7 +54,7 @@
 {% if meta.shared>1 %}<label><span><input type="checkbox" name="{{ prefix }}compartido" value="1"> Confirmo actualizar al adulto en sus {{ meta.shared }} legajos</span></label>{% endif %}
 </div>
 {% endfor %}
-<p>Verificá identidad y contacto. Una casilla vacía conserva el dato actual. Los DNI y las diferencias se marcan de a uno.</p>
+<p>Verificá identidad y contacto. Si no marcás una casilla, se conserva el dato actual. Los DNI y las diferencias se marcan de a uno.</p>
 <div class="inbox-counts"><button type="button" class="btn" data-safe>Completar datos faltantes</button>
 <button type="button" class="btn" data-uncheck>Desmarcar todo</button></div>
 <p role="status" data-restored hidden></p>

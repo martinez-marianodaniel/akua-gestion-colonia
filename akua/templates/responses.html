@@ -5,22 +5,22 @@
 {{ family_header(origin, true) }}
 <main class="safe-page" data-inbox-url="{{ url_for('responses.index', desde=origin.id if origin else none) }}">
   <div class="section-row"><div><h1>Formularios de familias</h1>
-    <p class="quiet">{{ season_label }} · Última consulta correcta · {{ checked or 'Sin consultas' }}</p></div>
+    <p class="quiet">{{ season_label }} · {{ 'Última consulta a Google · ' ~ checked if checked else 'Todavía no se consultaron respuestas en Google' }}</p></div>
     {{ search(connected) }}
   </div>
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if message %}<p class="banner" role="status">{{ message }}</p>{% endif %}
   <p data-result {% if job.busy %}data-busy{% endif %} role="{{ 'alert' if job.error else 'status' }}">{{ job.message }}</p>
-  {% if not connected %}<p class="quiet">Google desconectado. Configurá la lectura o cargá un CSV en la sección siguiente.</p>{% endif %}
+  {% if not connected %}<p class="quiet">Google está desconectado. Conectá tu cuenta o cargá las respuestas desde un archivo CSV.</p>{% endif %}
   <details class="safe-card settings" id="configurar" {% if error or request.form.get('accion')=='configurar' %}open{% endif %}>
-    <summary>Configuración de temporada, conexión y alternativa CSV</summary>
+    <summary>Configurar el formulario o cargar respuestas desde un archivo</summary>
     {% if not official %}<strong>Usá un formulario de prueba y datos ficticios. Seguí los pasos de formularios/GUIA-GOOGLE.md.</strong>{% endif %}
     <div class="safe-grid">
       <form class="setup-fields" method="post" {% if connected %}action="/formularios/google" data-google{% endif %}>
         <h2>Formulario de {{ season_label }}</h2>
         <input type="hidden" name="csrf" value="{{ csrf_token }}">
-        <label>Enlace para responder · vaciá para desactivar<input type="url" name="url" value="{{ cfg.url }}" placeholder="https://docs.google.com/forms/d/e/…/viewform"></label>
-        <label>ID de edición · opcional para CSV<input name="form_id" value="{{ cfg.id }}" placeholder="Entre /d/ y /edit"></label>
+        <label>Enlace para responder · borralo para desactivarlo<input type="url" name="url" value="{{ cfg.url }}" placeholder="https://docs.google.com/forms/d/e/…/viewform"></label>
+        <label>Código de edición (ID) · opcional si usás CSV<input name="form_id" value="{{ cfg.id }}" placeholder="Entre /d/ y /edit"></label>
         {% if official %}<label><span><input type="checkbox" name="aprobado"> AKUA aprobó el formulario y el tratamiento de datos *</span></label>{% endif %}
         {% if connected %}
         <label><span><input type="checkbox" name="cambio" required> Verifiqué ambos valores y autorizo usar la cuenta actual para este formulario.</span></label>
@@ -31,18 +31,18 @@
         <h2>Lectura desde Google</h2>
         <input type="hidden" name="csrf" value="{{ csrf_token }}">
         {% if connected %}
-        <p>Cuenta conectada · Solo lectura. Desconectar elimina la autorización de esta PC. Revocar también retira el permiso en Google.</p>
+        <p>Cuenta conectada · AKUA solo puede leer respuestas. Desconectar quita el acceso en esta PC. Quitar el permiso en Google también lo elimina de tu cuenta.</p>
         <button class="btn" name="accion" value="desconectar">Desconectar</button>
-        <button class="btn" name="accion" value="revocar">Revocar en Google</button>
+        <button class="btn" name="accion" value="revocar">Quitar permiso en Google</button>
         {% elif cfg.id %}
         <label><span><input type="checkbox" name="aprobado" required> {{ 'AKUA autorizó esta cuenta y la lectura del formulario' if official else 'Tengo permiso para leer este formulario de prueba' }} *</span></label>
-        {{ picker('json','Cliente OAuth de escritorio','Autorizar en Google','conectar') }}
-        {% else %}<p>En Windows, guardá el enlace y el ID de la hoja privada Configuración AKUA. Después elegí el JSON del cliente de escritorio.</p>{% endif %}
+        {{ picker('json','Archivo de conexión de Google (.json)','Autorizar en Google','conectar') }}
+        {% else %}<p>En Windows, guardá el enlace y el código de edición (ID) que figuran en la hoja privada Configuración AKUA. Después elegí el archivo .json de la aplicación de escritorio.</p>{% endif %}
       </form>
       <form class="setup-fields" method="post" enctype="multipart/form-data">
         <h2>Respuestas sin conexión</h2>
         <input type="hidden" name="csrf" value="{{ csrf_token }}">
-        {{ picker('csv','Respuestas CSV en UTF-8','Revisar respuestas','csv') }}
+        {{ picker('csv','Archivo de respuestas (.csv en UTF-8)','Revisar respuestas','csv') }}
       </form>
     </div>
   </details>

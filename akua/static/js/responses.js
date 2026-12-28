@@ -113,6 +113,11 @@
           if(state?.textContent==="Sin preparar") state.textContent="Pendiente de respuesta";
           $("[data-invitation]").textContent=result.sent?"Envío informado · "+result.sent:"Preparada · "+result.prepared;
         }
+        if (action==="preparar") {
+          message.closest("details").open=true;
+          notice("Invitación preparada. Revisá el destinatario antes de enviar.");
+          return;
+        }
         if (action==="copiar") {
           try {await navigator.clipboard.writeText(message.value);notice("Mensaje y enlace copiados.");}
           catch {message.closest("details").open=true;message.select();notice("Presioná Ctrl+C para copiar el mensaje seleccionado.");}
@@ -135,6 +140,10 @@
     contact.addEventListener("submit", e=>{
       e.preventDefault();
       if (e.submitter) perform(e.submitter.value);
+    });
+    if (message) $("[data-manual]")?.addEventListener("submit",e=>{
+      e.preventDefault();
+      perform("preparar");
     });
     copy?.addEventListener("click",()=>perform("copiar"));
   }
@@ -175,7 +184,7 @@
     }));} catch {}
   };
   targets?.addEventListener("submit",remember);
-  targets?.querySelector("[data-manage]").addEventListener("click",remember);
+  targets?.querySelector("[data-manage]")?.addEventListener("click",remember);
   targets?.addEventListener("change",()=>{
     review.querySelector("[value=aplicar]").disabled=true;
     targets.querySelector("button").focus();
@@ -188,7 +197,7 @@
       fields.forEach(c=>c.checked=saved.keys.includes(c.dataset.version));
       const notice=review.querySelector("[data-restored]");
       notice.hidden=false;
-      notice.textContent=stale?"Cambió la comparación. Se mantuvo la selección de los campos sin cambios. Revisá el adulto y las diferencias.":"Se recuperó tu selección. Revisala antes de confirmar.";
+      notice.textContent=stale?"Cambió la comparación. Se conservaron tus elecciones para los datos que siguen iguales. Revisá el responsable y las diferencias.":"Se recuperó tu selección. Revisala antes de confirmar.";
     }
   } catch {}
   function count(){
@@ -204,7 +213,7 @@
       keep.disabled=c.disabled;
     });
     const out=review.querySelector("[data-count]");
-    if(out) out.textContent="Se completan "+added+" campos · Se modifican "+changed+" · Se conservan "+kept+" diferencias";
+    if(out) out.textContent="Datos para completar · "+added+" · Para cambiar · "+changed+" · Diferencias sin aplicar · "+kept;
   }
   review.querySelectorAll("[data-keep]").forEach(button=>{
     button.addEventListener("click",()=>{
@@ -214,6 +223,14 @@
   review.addEventListener("change",count);
   review.addEventListener("click",count);
   count();
+  // La restauración es síncrona, pero el script diferido puede ejecutarse
+  // después de que el HTML ya sea visible. No permitir editar ni salir a
+  // Gestionar tutores hasta haber recuperado la selección y sus controles.
+  review.removeAttribute("inert");
+  targets?.removeAttribute("inert");
+  const loading=document.querySelector("[data-review-loading]");
+  if(loading) loading.hidden=true;
+  review.dataset.reviewReady="1";
 })();
 
 (() => {
@@ -226,7 +243,6 @@
   }
   document.querySelector("[data-go-family]")?.addEventListener("click",()=>reveal(".family-form"));
   document.querySelector("[data-go-complete]")?.addEventListener("click",()=>reveal("#consulta-completa"));
-  document.querySelector("[data-go-reception]")?.addEventListener("click",()=>reveal("#registrar-ficha"));
   document.querySelector("[data-search-family]")?.addEventListener("click",()=>{
     document.querySelector(".family-form [value=buscar]")?.click();
     reveal(".family-form");

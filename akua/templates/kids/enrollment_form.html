@@ -19,14 +19,14 @@
       {% if alta %}
       {% with step=2, edit_url=url_for('records.edit_kid', person_id=kid.id) %}{% include "kids/_steps.html" %}{% endwith %}
       {% endif %}
-      <p class="lede">{{ kid.display_name }}. El total se acuerda a mano. Si todavía no está definido, dejalo vacío. No se aplican descuentos ni recargos.</p>
+      <p class="lede">{{ kid.display_name }}. Ingresá el precio acordado con la familia. Si todavía no lo sabés, dejá el campo vacío. AKUA no aplica descuentos ni recargos.</p>
       {% if kid.contact_warning %}<p class="warn-box" role="status">{{ kid.contact_warning }}</p>{% endif %}
       {% if not catalog.seasons %}
       <p class="warn-box">No hay una temporada cargada. No se puede inscribir todavía.</p>
       {% endif %}
       {% if overlaps %}
       <div class="warn-box" role="status">
-        <p>Revisá estas superposiciones antes de guardar. Podés confirmar si igual corresponde.</p>
+        <p>Hay inscripciones que coinciden en las fechas. Revisalas antes de guardar.</p>
         <ul>{% for item in overlaps %}<li>{{ item }}</li>{% endfor %}</ul>
       </div>
       {% endif %}

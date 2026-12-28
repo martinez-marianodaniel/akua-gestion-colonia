@@ -13,13 +13,15 @@
   {% if not selected %}
   <section class="card page-card">
     <h1>Revisión de pagos importados</h1>
-    {% if context.lote %}<p class="hint">Venís del lote #{{ context.lote }}. La tabla incluye todas las importaciones confirmadas. Para conciliar una fila nueva, primero confirmá su inscripción.</p>{% endif %}
+    {% if args.solo_lote %}<p>Solo datos pendientes de este archivo · Agrupados por chico y período. <a href="{{ link(solo_lote=none) }}">Ver todos los archivos</a></p>
+    {% elif context.lote %}<p class="hint">Importación #{{ context.lote }}. La tabla incluye los importes de los legajos incorporados. Para revisar un pago nuevo, primero confirmá la inscripción.</p>{% endif %}
     <div class="import-cards">
-    {% for code, label in [('pendiente','Pendientes'), ('revisado','Revisados'), ('conflicto','Conflictos')] %}
+    {% for code, label in [('pendiente','Pendientes'), ('revisado','Revisados'), ('conflicto','Conflictos'), ('sin_inscripcion','Inscripción pendiente')] %}
       <p>{{ label }} <strong>{{ counts[code] }}</strong></p>
     {% endfor %}
     </div>
     <form class="filters" method="get">
+      {% if args.solo_lote %}<input type="hidden" name="solo_lote" value="1">{% endif %}
       {% for k,v in context.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
       <label class="field grow">Buscar<input type="search" name="q" value="{{ args.q }}" placeholder="Chico o tutor"></label>
       {% for name,label,options in [('grupo','Grupo',group_labels),('periodo','Período',period_labels),('estado','Estado',states)] %}
@@ -29,10 +31,28 @@
       </select></label>
       {% endfor %}
       <button class="btn btn-primary">Filtrar</button>
-      <a class="btn" href="{{ link(q=none,grupo=none,periodo=none,estado=none,pagina=none) }}">Limpiar</a>
+      <a class="btn" href="{{ link(q=none,grupo=none,periodo=none,estado=none,pagina=none,prev_pagina=none) }}">Limpiar</a>
     </form>
   </section>
+  {% if preview_total %}
+  <section class="card page-card" data-finance-preview>
+    <h2>Importes del Excel que estás analizando</h2>
+    <p class="note">Solo consulta. Estos datos todavía no se incorporaron. Volvé al análisis e importá los registros aprobados para revisarlos como cobros.</p>
+    <div class="finance-scroll"><table>
+      <thead><tr><th>Chico</th><th>Grupo y período</th>{% for label in fields.values() %}<th>{{ label }}{% if label == 'Total' %} anotado{% endif %}</th>{% endfor %}</tr></thead>
+      <tbody>{% for g in preview_groups %}<tr><td>{{ g.name }}</td><td>{{ g.group }} · {{ g.period }}</td>
+        {% for code in fields %}<td>{{ g.fields.get(code, [])|join(' / ') or '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="pager">
+      {% if preview_page > 1 %}<a class="btn" href="{{ link(prev_pagina=preview_page-1) }}">Anterior</a>{% endif %}
+      <span>{{ preview_total }} filas · Página {{ preview_page }} de {{ preview_pages }}</span>
+      {% if preview_page < preview_pages %}<a class="btn" href="{{ link(prev_pagina=preview_page+1) }}">Siguiente</a>{% endif %}
+    </div>
+    <a class="btn btn-primary" href="{{ back }}">Continuar importación</a>
+  </section>
+  {% endif %}
   <section class="card page-card">
+    {% if preview_total %}<h2>Importaciones ya incorporadas</h2>{% endif %}
     <div class="finance-scroll">
       <table>
       <thead><tr><th>Chico</th><th>Grupo y período</th>{% for label in fields.values() %}<th>{{ label }}{% if label == 'Total' %} anotado{% endif %}</th>{% endfor %}<th>Estado</th><th></th></tr></thead>
@@ -42,7 +62,7 @@
         {% for code in fields %}<td>{{ g.fields.get(code, [])|join(' / ') or '—' }}</td>{% endfor %}
         <td><span class="pill {{ g.status }}">{{ states[g.status] }}</span></td>
         <td><a class="btn" href="{{ link(cuenta=g.key) }}">Revisar</a></td></tr>
-      {% else %}<tr><td colspan="8">No hay datos para estos filtros. Solo se muestran filas confirmadas.</td></tr>{% endfor %}
+      {% else %}<tr><td colspan="8">No hay importes para estos filtros. Si todavía estás analizando el Excel, primero importá los registros aprobados. Los valores originales se ven en el análisis.</td></tr>{% endfor %}
       </tbody></table>
     </div>
     <div class="pager">
@@ -60,14 +80,15 @@
     <p>{{ account.group.label }} · {{ account.period.label if account.period else 'Temporada completa' }} · Cuenta {{ account.id }}</p>
     {% set total=account.agreed_total_cents %}
     <div class="import-cards">
-      <p>Importe acordado <strong>{{ ars(total) if total != none else 'Sin definir' }}</strong></p>
+      <p>Precio acordado <strong>{{ ars(total) if total != none else 'Sin definir' }}</strong></p>
       <p>Cobrado <strong>{{ ars(paid) }}</strong></p>
       <p>Saldo <strong>{{ ars(total-paid) if total != none else 'Sin definir' }}</strong></p>
     </div>
     {% for p in payments %}
-      <p>#{{ p.id }} · {{ p.paid_on.strftime('%d/%m/%Y') }} · {{ concept_labels[p.concept] }} · {{ method_labels[p.method] }} · {{ ars(p.amount_cents) }} {{ '· Vinculado' if p.id in linked }}</p>
-    {% else %}<p class="hint">Sin movimientos confirmados.</p>{% endfor %}
-    {% else %}<p>Sin inscripción confirmada. Revisá el origen antes de registrar movimientos.</p>{% endif %}
+      <p>#{{ p.id }} · {{ p.paid_on.strftime('%d/%m/%Y') if p.paid_on else 'Sin informar' }} · {{ concept_labels[p.concept] }} · {{ method_labels.get(p.method, 'Sin informar') }} · {{ ars(p.amount_cents) }} {{ '· Vinculado' if p.id in linked }}</p>
+    {% else %}<p class="hint">Sin pagos confirmados.</p>{% endfor %}
+    {% else %}<p>Sin inscripción confirmada. Revisá los datos originales antes de registrar pagos.</p>
+    {% if selected[0].status == 'sin_inscripcion' %}<a class="btn btn-primary" href="{{ url_for('transfer.preview', batch_id=selected[0].row.batch_id, vista='revision') }}">Completar inscripción desde el Excel</a>{% endif %}{% endif %}
   </section>
   <form method="post" class="import-review" data-account-review>
     {% if request.method == "POST" %}<span hidden data-posted></span>{% endif %}
@@ -81,39 +102,46 @@
       <div class="finance-line">
         <div class="grow">
           <p class="hint">{{ period_labels.get(item.row.period_code) }} · {{ cell.sheet_name }} · {{ cell.column_letter }}{{ cell.excel_row }}</p>
+          {% if item.deposit_header and cell.field_code=='inscripcion' and item.value %}
+          <p class="hint">INSCRIPCIÓN · Seña del mes. Verificá el origen antes de confirmar.</p>
+          {% endif %}
           <h3>{{ fields[cell.field_code] }} · {{ ars(cell.numeric_cents) if item.value else cell.raw_text }}</h3>
         </div>
         {% if item.status == 'pendiente' %}
         <label class="field">Decisión
           <select name="usar-{{ id }}" data-use>
             <option value="">Pendiente de revisión</option>
-            <option value="acuerdo" {% if request.form.get('usar-' ~ id) == 'acuerdo' %}selected{% endif %}>Importe acordado</option>
-            <option value="cobro" {% if request.form.get('usar-' ~ id) == 'cobro' %}selected{% endif %}>Dinero efectivamente recibido</option>
-            <option value="vincular" {% if request.form.get('usar-' ~ id) == 'vincular' %}selected{% endif %}>Movimiento ya registrado</option>
-            <option value="nota" {% if request.form.get('usar-' ~ id) == 'nota' %}selected{% endif %}>Anotación administrativa sin pago</option>
+            <option value="acuerdo" {% if request.form.get('usar-' ~ id) == 'acuerdo' %}selected{% endif %}>Precio acordado</option>
+            <option value="cobro" {% if request.form.get('usar-' ~ id) == 'cobro' %}selected{% endif %}>Pago recibido</option>
+            <option value="vincular" {% if request.form.get('usar-' ~ id) == 'vincular' %}selected{% endif %}>Pago ya registrado</option>
+            <option value="referencia" {% if request.form.get('usar-' ~ id)=='referencia' %}selected{% endif %}>El mismo pago figura más de una vez</option>
+            <option value="nota" {% if request.form.get('usar-' ~ id) == 'nota' %}selected{% endif %}>Nota del Excel sin pago</option>
           </select>
         </label>
         {% elif item.status == 'revisado' %}<strong>{{ decisions[item.fact.status] }}{% if item.fact.payment_id %} #{{ item.fact.payment_id }}{% endif %}</strong>
-        {% else %}<p class="field-error">Conflicto de origen, valor o cuenta. Revisá la inscripción y los datos originales. No se habilita otro cobro.</p>{% endif %}
+        {% elif item.status == 'sin_inscripcion' %}<p class="note">Importe conservado. Confirmá primero la inscripción.</p>
+        {% else %}<p class="field-error">El origen, el monto o la cuenta no coinciden. Revisá la inscripción y los datos originales antes de cobrar.</p>{% endif %}
       </div>
       {% for c, observation in item.history %}
       <p class="hint">Lote {{ c.batch_id }} · {{ c.sheet_name }} · {{ c.column_letter }}{{ c.excel_row }} · {{ c.raw_text }}{% if observation %} · {{ observation }}{% endif %}</p>
       {% endfor %}
       {% if item.status == 'pendiente' %}
-      {% for p in payments if p.amount_cents == cell.numeric_cents %}<p class="note">Posible coincidencia con el movimiento #{{ p.id }} por {{ ars(p.amount_cents) }}. Verificá antes de cobrar.</p>{% endfor %}
+      {% for p in payments if p.amount_cents == cell.numeric_cents and (not p.period_id or p.period_id==item.period_id) %}<p class="note">Puede ser el mismo pago #{{ p.id }} por {{ ars(p.amount_cents) }}. Verificá antes de cobrar.</p>{% endfor %}
       <div class="finance-line">
         <label class="field" data-for="acuerdo cobro">Importe ($)<input name="amount-{{ id }}" value="{{ request.form.get('amount-' ~ id, item.value) }}" inputmode="decimal"></label>
         <label class="field" data-for="cobro">Fecha del pago<input type="date" name="paid_on-{{ id }}" value="{{ request.form.get('paid_on-' ~ id,'') }}"></label>
         {% for name,label,options in [('method','Medio',methods), ('concept','Concepto',concepts)] %}
         <label class="field" data-for="cobro">{{ label }}<select name="{{ name }}-{{ id }}">
           <option value="">Elegir</option>
-          {% for code,text in options %}<option value="{{ code }}" {% if request.form.get(name ~ '-' ~ id)==code or (name ~ '-' ~ id) not in request.form and item.value and name=='concept' and (code=='sena' and cell.field_code.startswith('sena') or code==cell.field_code) %}selected{% endif %}>{{ text }}</option>{% endfor %}
+          {% set proposed = 'sena' if name=='concept' and cell.field_code=='inscripcion' and item.deposit_header and item.value else '' %}
+          {% for code,text in options %}<option value="{{ code }}" {% if request.form.get(name ~ '-' ~ id, proposed)==code %}selected{% endif %}>{{ text }}</option>{% endfor %}
         </select></label>
         {% endfor %}
         <label class="field" data-for="cobro">Descripción de otro<input name="concept_detail-{{ id }}" value="{{ request.form.get('concept_detail-' ~ id,'') }}" maxlength="120"></label>
-        <label class="field" data-for="vincular">Movimiento de esta cuenta<select name="payment-{{ id }}">
-          <option value="">Elegir movimiento</option>
-          {% for p in payments if p.id not in linked %}<option value="{{ p.id }}" {% if request.form.get('payment-' ~ id)==p.id|string %}selected{% endif %}>#{{ p.id }} · {{ p.paid_on.strftime('%d/%m/%Y') }} · {{ concept_labels[p.concept] }} · {{ ars(p.amount_cents) }}</option>{% endfor %}
+        <label class="check" data-for="referencia"><input type="checkbox" name="evidencia-{{ id }}" value="1"> Verifiqué que es el mismo cobro y no otra seña mensual.</label>
+        <label class="field" data-for="vincular referencia">Pago de esta cuenta<select name="payment-{{ id }}">
+          <option value="">Elegir pago</option>
+          {% for p in payments %}<option value="{{ p.id }}" {% if request.form.get('payment-' ~ id)==p.id|string %}selected{% endif %}>{{ 'Vinculado · ' if p.id in linked }}#{{ p.id }} · {{ p.paid_on.strftime('%d/%m/%Y') if p.paid_on else 'Sin informar' }} · {{ concept_labels[p.concept] }} · {{ ars(p.amount_cents) }}</option>{% endfor %}
         </select></label>
       </div>
       {% endif %}

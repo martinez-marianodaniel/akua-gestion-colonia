@@ -53,7 +53,7 @@
         <h1>{{ kid.display_name }}</h1>
         <p>{% if kid.age_label %}{{ kid.age_label }} · {% endif %}{{ kid.groups_label }}</p>
         <div class="badges">
-          {% if kid.dni_incomplete %}<span class="badge badge-pendiente_revision">DNI incompleto</span>{% endif %}
+          {% if kid.dni_incomplete %}<span class="badge badge-incompleto">DNI incompleto</span>{% endif %}
           {% if kid.record_status == "baja" %}<span class="badge badge-baja">{{ kid.record_label }}</span>{% endif %}
           {% set shown = namespace(codes=[]) %}
           {% for en in kid.enrollments %}
@@ -63,10 +63,10 @@
           {% set shown.codes = shown.codes + [en.status_code] %}
           {% endif %}
           {% endfor %}
-          <span class="badge badge-{{ kid.medical_code }}">{{ 'Ficha recibida · Documento firmado' if kid.medical_code=='recibida' else 'Documento firmado pendiente' }}</span>
-          {% if kid.medical_content_label %}<span class="badge badge-{{ kid.medical_content_code }}">{{ kid.medical_content_label }}</span>{% endif %}
+          <span class="badge badge-{{ 'recibida' if kid.medical_code=='recibida' else 'no_entregada' }}">{{ 'Ficha recibida · Documento firmado' if kid.medical_code=='recibida' else 'Documento firmado pendiente' }}</span>
+          {% if kid.medical_content_label %}<span class="badge badge-incompleto">{{ kid.medical_content_label }}</span>{% endif %}
         </div>
-        {% if kid.name_needs_review %}<p class="note">El Excel trajo «{{ kid.display_name }}». La separación del nombre y el apellido se corrige en Editar datos.</p>{% endif %}
+        {% if kid.name_needs_review %}<p class="note">En el Excel figura «{{ kid.display_name }}». En Editar datos podés corregir el nombre y el apellido.</p>{% endif %}
       </div>
     </header>
 
@@ -114,5 +114,6 @@
 </dialog>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/season.js', v=app_version) }}" defer></script>
 <script src="{{ url_for('static', filename='js/forms.js', v=app_version) }}" defer></script>
 {% endblock %}

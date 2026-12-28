@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+from decimal import Decimal
 import io
+import re
 import zipfile
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -82,6 +84,7 @@ class SourceRow:
     temporada: bool
     incomplete: bool
     warnings: list[str] = field(default_factory=list)
+    deposit_header: bool = False
 
 
 @dataclass
@@ -168,9 +171,9 @@ def read_workbook(data: bytes, filename: str) -> WorkbookReport:
     if not recognized:
         report.errors.append("No reconocimos hojas de inscripciones de AKUA.")
         report.incompatible = True
-    if any(item.role == "desconocida" for item in report.sheets):
-        report.errors.append("Hay hojas con datos que no pertenecen al formato de inscripciones.")
-        report.incompatible = True
+    for item in report.sheets:
+        if item.role == "desconocida":
+            report.errors.append(f"Revisá la hoja «{item.name}». {item.reason} Queda fuera de esta carga.")
     if len(report.rows) > MAX_ROWS * 12:
         report.errors.append("El archivo tiene demasiadas filas para esta importación.")
         report.incompatible = True
@@ -208,15 +211,16 @@ def _read_sheet(sheet) -> tuple[SheetInfo, list[SourceRow], int, int]:
     folded = fold(sheet.title)
     if not group or not period:
         info = SheetInfo(name=sheet.title)
-        if "sueldo" in folded:
-            info.role = "ignorada"
-            info.reason = "Sueldos, fuera de alcance."
-        elif _compact_sheet(folded) in {"sheet1", "hoja1"} or not any_value:
-            info.role = "ignorada"
+        _, hints = _headers(stored[:12])
+        possible = ("chico" in hints or len(hints) >= 2 or "inscrip" in folded
+                    or any(mark in folded for mark, _ in _GROUP_MARKS + _PERIOD_MARKS))
+        if not any_value:
             info.reason = "Hoja vacía."
-        else:
+        elif possible:
             info.role = "desconocida"
-            info.reason = "La hoja no coincide con los grupos y meses de la colonia."
+            info.reason = "Puede contener inscripciones. Revisá el grupo, el mes y los encabezados."
+        else:
+            info.reason = "Sin encabezados de inscripciones."
         return info, [], 0, 0
     header_at, columns = _headers(stored[:6])
     info = SheetInfo(
@@ -230,6 +234,12 @@ def _read_sheet(sheet) -> tuple[SheetInfo, list[SourceRow], int, int]:
         info.role = "desconocida"
         info.reason = "La hoja no tiene la columna de nombre y apellido."
         return info, [], 0, 0
+    # Solo la estructura de altas de AKUA. No extrapolar a otra columna financiera.
+    header = stored[header_at - 1][1]
+    deposit_header = (
+        {"chico", "turno", "tutor", "tel1", "inscripcion"} <= columns.keys()
+        and sum(_header_kind(_text(cell)) == "inscripcion" for cell in header) == 1
+    )
     rows: list[SourceRow] = []
     blanks = 0
     empty_money = 0
@@ -243,6 +253,7 @@ def _read_sheet(sheet) -> tuple[SheetInfo, list[SourceRow], int, int]:
         if blank:
             blanks += 1
             continue
+        parsed.deposit_header = deposit_header
         rows.append(parsed)
     info.data_rows = len(rows)
     info.truncated = truncated
@@ -301,7 +312,7 @@ def _header_kind(value: str) -> str:
         return "tel2"
     if key.startswith("observ"):
         return "obs"
-    if key in {"inscripcion", "inscri"}:
+    if key in {"inscripcion", "inscri", "inscrip", "inscripc"}:
         return "inscripcion"
     if "fecha" in key and "inscrip" in key:
         return "fecha"
@@ -373,9 +384,8 @@ def _parse_row(sheet, excel_row, group, period, columns, values) -> tuple[Source
         warnings.append("La fila no tiene nombre y tiene otros datos.")
     if inscription.kind == "formula" or sena_1.kind == "formula" or sena_2.kind == "formula" or total.kind == "formula":
         warnings.append("Hay una fórmula. No se toma el resultado como un dato confirmado.")
-    temporada = "temporada" in fold(
-        " ".join((observation, inscription.raw, sena_1.raw, sena_2.raw, total.raw, health))
-    )
+    notes = fold(" ".join((observation, inscription.raw, sena_1.raw, sena_2.raw, total.raw, health)))
+    temporada = bool(re.search(r"\btemp[.\s-]*(?:orada|orda|oradaa|oroda|rada|oraada)\b|\btemp\.", notes))
     return (
         SourceRow(
             sheet=sheet,
@@ -452,8 +462,12 @@ def _money(values, index: int | None) -> CellFact:
     if isinstance(value, (int, float)):
         if value < 0 or value != value or value in {float("inf"), float("-inf")}:
             return CellFact(column, _clip(str(value)), "texto")
-        raw = str(int(value)) if float(value).is_integer() else str(value)
-        cents = int(round(float(value) * 100))
+        number = Decimal(str(value))
+        raw = format(number, "f")
+        scaled = number * 100
+        if scaled != scaled.to_integral_value() or scaled > 2**63 - 1:
+            return CellFact(column, _clip(raw), "texto")
+        cents = int(scaled)
         return CellFact(column, raw, "numero", cents)
     text = _clip(str(value).strip())
     if any(ch.isalpha() for ch in fold(text)):
@@ -462,7 +476,7 @@ def _money(values, index: int | None) -> CellFact:
         cents = parse_money(text, allow_zero=True)
     except ValueError:
         cents = None
-    if cents is None:
+    if cents is None or cents > 2**63 - 1:
         return CellFact(column, text, "texto")
     return CellFact(column, text, "numero", cents)
 

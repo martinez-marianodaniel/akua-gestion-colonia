@@ -168,7 +168,7 @@ def copies():
                 ):
                     raise ValueError
                 target = backup(base, path, password, profile)
-                message = f"Copia cifrada y verificada en {target}"
+                message = f"Copia protegida con clave y verificada en {target}"
                 status = dict(when=datetime.now().isoformat(), destination=str(target))
                 tmp = base / "backup-status.tmp"
                 tmp.write_text(json.dumps(status), encoding="utf8")
@@ -193,11 +193,11 @@ def copies():
                         return end_session()
                     state["verified"] = identity
                     verified = str(path)
-                    message = f"Copia válida para este perfil · {count} legajos. Se verificaron integridad y adjuntos."
+                    message = f"Copia válida para este perfil · {count} legajos. Se comprobaron los datos y los archivos adjuntos."
             else:
                 raise ValueError
         except Exception:
-            error = "No se completó la operación. Revisá la unidad, el espacio, el perfil y las claves. Usá una clave distinta a la de acceso. Antes de restaurar verificá el archivo."
+            error = "No se pudo completar la operación. Revisá el disco, el espacio disponible y las claves. La copia debe corresponder a este perfil y tener una clave distinta de la de acceso. Verificala antes de restaurarla."
     return render_template(
         "copies.html",
         desktop="desktop" in current_app.extensions,

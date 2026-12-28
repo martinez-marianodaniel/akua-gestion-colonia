@@ -3,7 +3,6 @@
     <h2 class="section-title" id="inscripciones-titulo">Inscripciones</h2>
     <a class="btn btn-primary" href="{{ url_for('records.new_enrollment', person_id=kid.id, **filters.query()) }}">Nueva inscripción</a>
   </div>
-  <p class="lede">El total lo acuerda la operadora con la familia. El sistema no calcula promociones ni recargos.</p>
   {% for item in kid.pending_imports or [] %}
   <div class="warn-box">
     <p>Inscripción pendiente de completar: {{ item.group }} · {{ item.period }} · {{ item.shift }}. El Excel lo informó y todavía no es una inscripción confirmada.</p>
@@ -13,25 +12,57 @@
     </p>
   </div>
   {% endfor %}
-  {% if kid.enrollments %}
+  {% if ledger %}
+  {% if ledger.seasons|length > 1 %}
+  <nav class="account-switch" aria-label="Temporadas de inscripción">
+    {% for sid, entry in ledger.seasons.items() %}<a href="{{ url_for('kids.detail',person_id=kid.id,inscripcion=entry[1],**filters.query()) }}#inscripciones" {% if sid==ledger.id %}aria-current="true"{% endif %}>{{ entry[0] }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+  {% if ledger.rows|length>1 %}
+  {% include 'kids/_price_editor.html' %}
+  {% endif %}
+  {% if ledger.can_merge %}
+  <details class="card season-action">
+    <summary>Unificar meses en temporada completa</summary>
+    <form method="post" action="{{ url_for('payments.season_operation', person_id=kid.id) }}">
+      {% include 'kids/_season_fields.html' %}
+      <input type="hidden" name="accion" value="consolidar">
+      <p>Se reemplazarán {{ ledger.rows|length }} cuentas mensuales por una sola inscripción que cubre {{ ledger.periods|map(attribute=0)|join(', ') }}. Se conservan los pagos, sus meses y los recibos.</p>
+      <p>Ya abonado <strong>{{ ars(ledger.paid) }}</strong>. Acordá el precio de la temporada con la familia.</p>
+      <label class="field">Precio acordado de temporada ($) {{ '*' if ledger.requires_total else '(opcional)' }}
+        <input name="precio" inputmode="decimal" {% if ledger.requires_total %}required{% endif %}>
+      </label>
+      {% if ledger.missing %}
+      <label class="check warn-box"><input type="checkbox" name="ampliar" value="1" required> Confirmo que la temporada también incluye {{ ledger.missing|join(', ') }}.</label>
+      {% endif %}
+      <label class="check"><input type="checkbox" name="confirmo" value="1" required> Confirmo que estos meses y sus pagos pasan a la temporada completa.</label>
+      <button class="btn btn-primary">Unificar estos meses</button>
+    </form>
+  </details>
+  {% elif ledger.annual %}<p class="note">{{ "Temporada abonada · Meses cubiertos" if ledger.owed==0 and not ledger.credit else "Asistencia de temporada" }} · {{ ledger.periods|map(attribute=0)|join(' · ') }}</p>
+{% endif %}
   <div class="enroll-grid">
-    {% for en in kid.enrollments %}
-    <article class="card enroll">
+    {% for en in ledger.rows %}
+    <article class="card enroll term-card">
       <header class="enroll-head">
         <h3>{{ en.period_label }}</h3>
-        <span class="badge badge-{{ en.status_code }}">{{ en.status_label }}</span>
+        <span class="badge badge-{{ en.status_code }}">{{ 'Pago por verificar' if ledger.deferred else en.status_label }}</span>
       </header>
-      <p class="enroll-sub">Grupo {{ en.group_label }} · {{ en.modality_label }} · {{ en.shift_label }}</p>
+      <p class="enroll-sub">Grupo {{ en.group_label }} · Turno {{ en.shift_label }} · Modalidad {{ en.modality_label }}</p>
       {% if en.dates_label %}<p class="quiet">Fechas: {{ en.dates_label }}</p>{% else %}<p class="quiet">Sin fechas particulares.</p>{% endif %}
       {% if en.date_note %}<p class="warn-box">{{ en.date_note }}</p>{% endif %}
-      {% if en.notes %}<p class="callout">{{ en.notes }}</p>{% endif %}
+      {% if en.notes %}<details><summary>Observaciones</summary><p class="callout">{{ en.notes }}</p></details>{% endif %}
       <dl class="facts">
-        <dt>Total acordado</dt><dd class="money">{{ en.agreed_label }}</dd>
-        <dt>Cobrado</dt><dd class="money">{{ en.paid_label }}</dd>
-        <dt>Saldo</dt><dd class="money">{{ en.balance_label }}</dd>
+        <dt>Precio acordado</dt><dd class="money{% if en.balance_cents==none %} badge badge-incompleto{% endif %}">{{ en.agreed_label }}</dd>
+        <dt>{{ 'Monto registrado' if en.id in ledger.unpriced else 'Cobrado' }}</dt><dd class="money">{{ en.paid_label }}</dd>
+        <dt>Saldo</dt><dd class="money">{{ 'Por determinar' if ledger.deferred else en.balance_label }}</dd>
       </dl>
-      {% if en.balance_note %}<p class="note">{{ en.balance_note }}</p>{% endif %}
-      <p class="form-actions"><a class="btn" href="{{ url_for('records.edit_enrollment', person_id=kid.id, enrollment_id=en.id, **filters.query()) }}">Editar inscripción</a></p>
+      {% if en.id in ledger.unknown %}<p class="warn-box">Seña con monto desconocido. Completá el monto en Pagos.</p>
+      {% elif en.balance_note %}<p class="note">{{ en.balance_note }}</p>{% endif %}
+      {% if ledger.rows|length==1 %}
+  {% include 'kids/_price_editor.html' %}
+      {% endif %}
+      <p class="form-actions"><a class="btn btn-primary" href="{{ url_for('kids.detail',person_id=kid.id,inscripcion=en.id,**filters.query()) }}#pagos">Ver pagos</a><a class="btn" href="{{ url_for('records.edit_enrollment', person_id=kid.id, enrollment_id=en.id, **filters.query()) }}">Editar inscripción</a></p>
     </article>
     {% endfor %}
   </div>

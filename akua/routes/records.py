@@ -374,6 +374,16 @@ def save_enrollment(person_id: int, enrollment_id: int):
     catalog = load_catalog(db_session)
     values = posted_enrollment_values(request.form)
     cleaned, errors = validate_enrollment(request.form, catalog)
+    from akua.services.historical import latest
+    history = latest(db_session,enrollment.id)
+    if not errors and history and history["action"]=="confirmar" and (
+            enrollment.modality!=cleaned["modality"] or enrollment.period_id!=getattr(cleaned["period"],"id",None)
+            or enrollment.season_id!=cleaned["season"].id):
+        errors["modality"]="Antes de cambiar el período, completá el monto del pago anterior o deshacé su confirmación."
+    if not errors and enrollment.modality=="mes" and cleaned["modality"]=="temporada":
+        from akua.services.season_accounts import active_accounts
+        if len(active_accounts(db_session,person_id,enrollment.season_id))>1:
+            errors["modality"]="En Inscripciones, elegí Unificar meses en temporada completa para conservar los pagos y revisar qué meses cubre."
     paid = confirmed_paid_cents(enrollment)
     if not errors and paid and (cleaned["agreed_total_cents"] is None or cleaned["agreed_total_cents"] < paid):
         errors["agreed_total"] = "El total tiene que cubrir los pagos confirmados."

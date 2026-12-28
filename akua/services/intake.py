@@ -24,6 +24,7 @@ from akua.models import (
     ImportLink,
     ImportRow,
     MedicalSheet,
+    Payment,
     Period,
     Person,
     PersonGuardian,
@@ -43,9 +44,9 @@ CATEGORY_LABELS = {
     "completar": "Puede completarse",
     "modificado": "Información modificada",
     "duplicado": "Posible duplicado",
-    "conflicto_identidad": "Conflicto de identidad",
-    "conflicto_inscripcion": "Conflicto de inscripción",
-    "invalido": "Registro inválido",
+    "conflicto_identidad": "Verificar si es el mismo chico",
+    "conflicto_inscripcion": "Revisar inscripción",
+    "invalido": "Datos incorrectos",
 }
 DECISIONS = {"pendiente", "conservar", "usar_excel", "asociar", "crear", "omitir", "enlazado"}
 SHIFTS = {"manana", "tarde", "jornada"}
@@ -118,6 +119,8 @@ class _Directory:
     by_token: dict[str, list[int]] = field(default_factory=dict)
     token_index: dict[str, set[str]] = field(default_factory=dict)
     covers: dict[int, list[tuple[str, str, str, str]]] = field(default_factory=dict)
+    confirmed: set[tuple] = field(default_factory=set)
+    approved_months: set[tuple] = field(default_factory=set)
 
 
 def store_report(session: Session, report: WorkbookReport) -> ImportBatch:
@@ -153,10 +156,37 @@ def store_report(session: Session, report: WorkbookReport) -> ImportBatch:
         baseline = _baseline(person, directory) if person is not None else {}
         plan = _plan(cluster, match, person, directory)
         for source in cluster.rows:
+            # Una variante ya confirmada puede volver sin turno. Recuperar solo
+            # la cobertura de una temporada activa del mismo grupo y origen.
+            if (person and match.kind == "enlace" and not source.shift and not _source_other_span(source)
+                    and _approved_variant(cluster, person.id, directory)):
+                covered = [shift for mode, shift, code, _ in directory.covers.get(person.id, [])
+                           if mode == "temporada" and code == source.group_code]
+                if len(covered) == 1 and cluster.keys and directory.links.get(cluster.keys[0]) == person.id:
+                    from dataclasses import replace
+                    source = replace(source, shift=covered[0])
+            # La primera aprobación puede haber elegido meses aunque se mencionara temporada.
+            accepted_month = False
+            if (person and match.kind=="enlace" and plan["decision"]=="conservar"
+                    and not plan["changes"] and not _source_other_span(source) and cluster.keys):
+                accepted = {shift for mode,shift,group,period in directory.covers.get(person.id, [])
+                            if mode=="mes" and period==source.period_code and group==source.group_code
+                            and (person.id, period, group, cluster.keys[0], source.shift_raw,
+                                 bool(source.temporada), shift) in directory.approved_months
+                            and (not source.shift or source.shift==shift)}
+                if len(accepted)==1:
+                    from dataclasses import replace
+                    source = replace(source, shift=next(iter(accepted)))
+                    accepted_month = True
             category = plan["category"]
-            counts[category] = counts.get(category, 0) + 1
             cells = _cell_facts(source)
             modality, inscription_state = _offer_enrollment(source, plan, person, directory)
+            if accepted_month:
+                category, modality, inscription_state = "sin_cambios", "mes", "propuesta"
+            if (inscription_state == "cubierta" and match.kind == "enlace"
+                    and category == "conflicto_inscripcion"):
+                category = "sin_cambios"
+            counts[category] = counts.get(category, 0) + 1
             issue_key = _issue_key(cluster, category)
             decision = plan["decision"]
             if issue_key and issue_key in open_issues and decision == "pendiente":
@@ -302,9 +332,14 @@ def save_decisions(session: Session, batch_id: int, form) -> None:
             if row.enrollment_id:
                 continue
             row.decision = decision
+            if form.get(f"identidad-{members[0].id}")=="1":
+                proposal = json.loads(row.proposed_json)
+                proposal["separate_confirmed"] = decision=="crear"
+                row.proposed_json = json.dumps(proposal,ensure_ascii=False)
             if row.modality_choice == "temporada":
                 data = json.loads(row.proposed_json)
                 head = members[0].id
+                data["extend"] = form.get(f"ampliar-{head}","")
                 data["consolidate"] = form.get(f"consolidar-{head}", "")
                 data["new_total"] = form.get(f"acuerdo-{head}", "")
                 row.proposed_json = json.dumps(data, ensure_ascii=False)
@@ -364,7 +399,7 @@ def mark_season(session: Session, batch_id: int, cluster_key: str) -> str:
     return ""
 
 
-def apply_batch(session: Session, batch_id: int, database_path: Path) -> tuple[bool, str]:
+def apply_batch(session: Session, batch_id: int, database_path: Path, *, review=None) -> tuple[bool, str]:
     batch = session.get(ImportBatch, batch_id)
     if batch is None:
         return False, "No encontramos esa importación."
@@ -397,7 +432,26 @@ def apply_batch(session: Session, batch_id: int, database_path: Path) -> tuple[b
     batch = session.get(ImportBatch, batch_id)
     batch.backup_name = backup.name
     try:
+        from akua.services.interpretation import prepare, settle
+        last_payment = session.scalar(select(func.max(Payment.id))) or 0
+        selected = prepare(session, batch, review) if review is not None else []
         result = _write(session, batch)
+        if selected:
+            settle(session, batch, selected, result)
+        info=json.loads(batch.summary_json)
+        info.pop("bulk",None)
+        batch.summary_json=json.dumps(info,ensure_ascii=False)
+        registered = (result.get("numeric_history",0) + result.get("monthly_total",0) + result.get("partial_total",0)
+                      + sum(i["received"] or 0 for i in result.get("interpretations",[])))
+        if review is not None and "total_confirmado" in review and str(registered)!=review.get("total_confirmado"):
+            raise ApplyConflict("El total cambió desde la vista previa. No se guardó ningún cobro.")
+        if review is not None and "sin_importe" in review and review.get("sin_importe")!=str(result.get("administrative",0)):
+            raise ApplyConflict("Cambió la cantidad de pagos confirmados con monto desconocido. Revisá la selección.")
+        session.flush()
+        new_concepts = list(session.scalars(select(Payment.concept).where(Payment.id > last_payment)))
+        result["advances"] = new_concepts.count("sena")
+        result["payments"] = len(new_concepts) - result["advances"]
+        result["received"] = registered
         pending_left = session.scalar(
             select(func.count(ImportRow.id)).where(
                 ImportRow.batch_id == batch.id,
@@ -406,7 +460,7 @@ def apply_batch(session: Session, batch_id: int, database_path: Path) -> tuple[b
         ) or 0
         prior = json.loads(batch.result_json or "{}")
         accumulated = dict(prior.get("accumulated") or {})
-        for key in ("created_people", "updated_people", "created_enrollments", "created_guardians", "unchanged", "omitted"):
+        for key in ("administrative", "received", "payments", "advances", "created_people", "updated_people", "created_enrollments", "created_guardians", "unchanged", "omitted"):
             accumulated[key] = int(accumulated.get(key) or 0) + int(result.get(key) or 0)
         result["accumulated"] = accumulated
         carried_rows = list(
@@ -467,38 +521,38 @@ def apply_batch(session: Session, batch_id: int, database_path: Path) -> tuple[b
         if failed is not None:
             failed.status = "fallido"
             failed.result_json = json.dumps(
-                {"error": "No se aplicó ningún cambio. La base quedó como antes del intento."},
+                {"error": "No se aplicó ningún cambio. Tus datos siguen como estaban."},
                 ensure_ascii=False,
             )
             session.commit()
-        return False, "No se aplicó ningún cambio. La base quedó como antes del intento."
+        return False, "No se aplicó ningún cambio. Tus datos siguen como estaban."
     return True, ""
 
 
-def reconcile_cell(session: Session, cell_id: int, form) -> str:
+def reconcile_cell(session: Session, cell_id: int, form, *, reviewed_deposit=None) -> str:
     cell = session.get(ImportCell, cell_id)
     if cell is None:
         return "No encontramos ese dato financiero."
     if cell.status == "cambio":
         return "Ese dato cambió después de un cobro ya registrado. El pago original se conserva."
     if cell.status == "conflicto" or not cell.origin_key:
-        return "No se puede saber si este dato ya fue cobrado. El pago original se conserva y no se registra otro movimiento."
+        return "No se pudo comprobar si este pago ya se registró. El pago original se conserva y no se registra otro pago."
     fact = session.get(ImportFact, cell.fact_id) if cell.fact_id else None
     if fact is not None and fact.status == "conflicto":
-        return "No se puede saber si este dato ya fue cobrado. El pago original se conserva y no se registra otro movimiento."
+        return "No se pudo comprobar si este pago ya se registró. El pago original se conserva y no se registra otro pago."
     if fact is None:
-        return "No se puede saber si este dato ya fue cobrado. No se registra otro movimiento."
+        return "No se pudo comprobar si este pago ya se registró. No se registra otro pago."
     if fact.payment_id or fact.status == "reconciliado" or cell.payment_id or cell.status == "reconciliado":
         _mark_registered(session, fact, fact.payment_id or cell.payment_id)
         return ""
     if fact.status == "acordado":
-        return "Ese dato ya se usó como importe acordado. No es un cobro nuevo."
+        return "Ese dato ya se usó como precio acordado. No es un cobro nuevo."
     if cell.kind == "vacio" or not (cell.raw_text or "").strip():
         return "Una celda vacía no es un pago ni un saldo en cero."
     from akua.services.import_finance import approved_cell
-    approved = approved_cell(session, cell)
+    approved = reviewed_deposit or approved_cell(session, cell)
     if not approved:
-        return "Revisá el origen y la inscripción confirmada. No se registra otro movimiento."
+        return "Revisá el origen y la inscripción confirmada. No se registra otro pago."
     cell, enrollment = approved
     if enrollment is None or enrollment.status != "activa":
         return "No encontramos la inscripción activa de esa fila."
@@ -512,26 +566,31 @@ def reconcile_cell(session: Session, cell_id: int, form) -> str:
     if amount is None or amount <= 0 or amount > 2**63-1:
         return "Indicá el importe recibido. No se inventa desde el texto del Excel."
     raw_date = (form.get("paid_on") or "").strip()
-    if not raw_date:
+    if not raw_date and not reviewed_deposit:
         return "Indicá la fecha del pago. La fecha de inscripción no se usa sola."
     try:
-        paid_on = datetime.strptime(raw_date, "%Y-%m-%d").date()
+        paid_on = datetime.strptime(raw_date, "%Y-%m-%d").date() if raw_date else None
     except ValueError:
         return "La fecha del pago no es válida."
     method = (form.get("method") or "").strip()
-    if method not in METHOD_LABELS:
+    if method not in METHOD_LABELS and (method or not reviewed_deposit):
         return "Elegí efectivo o Mercado Pago. Una transferencia no se asume sola."
     concept = (form.get("concept") or "").strip()
     detail = " ".join((form.get("concept_detail") or "").split())
     if concept not in CONCEPT_LABELS:
-        return "Elegí el concepto del movimiento."
+        return "Elegí el concepto del pago."
     if concept == "otro" and not detail:
         detail = cell.raw_text[:120]
+    if reviewed_deposit and (amount != cell.numeric_cents or concept != "sena" or cell.field_code != "inscripcion"):
+        return "Revisá la seña propuesta."
+    period = session.scalar(select(Period).filter_by(season_id=enrollment.season_id, code=fact.period_code))
+    if not period:
+        return "El período indicado en el Excel no corresponde a esta temporada."
     key = fact.origin_key
     existing = find_payment_by_key(session, key)
     if existing is not None:
         if existing.enrollment_id != enrollment.id or existing.status != "confirmado":
-            return "El movimiento de origen requiere revisión."
+            return "Revisá el pago original."
         _mark_registered(session, fact, existing.id)
         return ""
     try:
@@ -541,7 +600,8 @@ def reconcile_cell(session: Session, cell_id: int, form) -> str:
             {
                 "amount_cents": amount,
                 "paid_on": paid_on,
-                "method": method,
+                "method": method or None,
+                "period_id": period.id,
                 "concept": concept,
                 "concept_detail": detail if concept == "otro" else "",
                 "notes": (
@@ -567,7 +627,7 @@ def remember_agreed_total(session: Session, cell_id: int) -> str:
 
     cell = session.get(ImportCell, cell_id)
     if cell is None or cell.field_code != "total" or cell.kind != "numero" or cell.numeric_cents is None:
-        return "Solo un total numérico puede quedar como importe acordado."
+        return "Para usar el total como precio acordado, tiene que ser un número."
     from akua.services.import_finance import approved_cell, agree_amount
     approved = approved_cell(session, cell)
     if not approved:
@@ -587,7 +647,7 @@ def backup_database(source: Path, dest: Path) -> None:
         origin.execute("PRAGMA busy_timeout=5000")
         origin.backup(target)
     except sqlite3.Error as exc:
-        raise BackupError("No se pudo crear el respaldo. No se modificó ningún legajo.") from exc
+        raise BackupError("No se pudo crear la copia de seguridad. No se modificó ningún legajo.") from exc
     finally:
         target.close()
         origin.close()
@@ -599,7 +659,7 @@ def backup_database(source: Path, dest: Path) -> None:
         check.close()
     if status is None or status[0] != "ok" or "persons" not in names:
         temporary.unlink(missing_ok=True)
-        raise BackupError("El respaldo no quedó íntegro. No se modificó ningún legajo.")
+        raise BackupError("No se pudo verificar la copia de seguridad. No se modificó ningún legajo.")
     temporary.replace(dest)
 
 
@@ -711,7 +771,7 @@ def _write(session: Session, batch: ImportBatch) -> dict:
             if covered:
                 data = json.loads(row.proposed_json)
                 if data.get("shift") in SHIFTS and data["shift"] != covered.shift or data.get("other_span"):
-                    raise ApplyConflict("Hay turnos o modalidades diferentes. Revisá cada mes antes de consolidar.")
+                    raise ApplyConflict("Hay turnos o modalidades diferentes. Revisá cada mes antes de unificar los meses.")
                 if row.period_code not in periods:
                     raise ApplyConflict("El período no pertenece a la temporada.")
                 data["shift"] = covered.shift
@@ -790,9 +850,9 @@ def _resolve_person(session: Session, members: list[ImportRow], actionable: list
     if locked:
         person = session.get(Person, locked)
         if person is None:
-            raise ApplyConflict("Un legajo ya incorporado ya no está. No se creó otro.")
+            raise ApplyConflict("No se encontró el legajo importado anteriormente. No se creó otro.")
         return person, False
-    sample = actionable[0]
+    sample = next((r for r in actionable if json.loads(r.proposed_json).get("primary")), actionable[0])
     proposed = json.loads(sample.proposed_json)
     baseline = json.loads(sample.baseline_json or "{}")
     if sample.decision == "asociar":
@@ -834,7 +894,7 @@ def _create_imported(session: Session, proposed: dict) -> Person:
     first = proposed.get("first_name") or "Sin nombre"
     last = proposed.get("last_name") or "Sin apellido"
     original = " ".join((proposed.get("child_name") or "").split())
-    if proposed.get("name_note") and " " in original:
+    if proposed.get("name_note") and " " in original and not proposed.get("confirmed_name"):
         last = original[:80]
         first = original[:80]
     person = Person(
@@ -1026,7 +1086,7 @@ def _remember_links(session: Session, person: Person, members: list[ImportRow]) 
     seen: set[str] = set()
     for row in members:
         proposed = json.loads(row.proposed_json)
-        for key in _source_keys(proposed):
+        for key in set(_source_keys(proposed) + ([proposed["original_key"]] if proposed.get("original_key") else [])):
             if key in seen:
                 continue
             seen.add(key)
@@ -1106,6 +1166,13 @@ def _clusters(rows: list[SourceRow]) -> list[_Cluster]:
     for row in rows:
         if not row.child_name:
             clusters.append(_build_cluster([_prepare(row)], incomplete=True))
+    # Una identidad de contacto no puede agrupar dos documentos distintos.
+    for group in by_name.values():
+        if len({c.dni for c in group if c.dni}) > 1:
+            for cluster in group:
+                cluster.key = hashlib.sha256(f"{cluster.key}|{cluster.dni}".encode()).hexdigest()
+                for source in cluster.rows:
+                    source.warnings.append("Hay documentos distintos para el mismo nombre. Verificá la identidad.")
     _annotate_relations(clusters)
     return clusters
 
@@ -1126,8 +1193,10 @@ def _prepare(row: SourceRow) -> _Prepared:
 def _compatible(left: _Prepared, right: _Prepared) -> bool:
     if not left.name_key or left.name_key != right.name_key:
         return False
+    if left.row.dni and right.row.dni and left.row.dni != right.row.dni:
+        return False
     if left.phones and right.phones and left.phones.isdisjoint(right.phones):
-        return bool(left.tutor_key and left.tutor_key == right.tutor_key)
+        return False
     if left.tutor_key and right.tutor_key and left.tutor_key != right.tutor_key:
         return False
     if left.phones and right.phones:
@@ -1201,6 +1270,9 @@ def _match_cluster(cluster: _Cluster, directory: _Directory) -> _Match:
     if cluster.incomplete:
         return _Match("invalido")
     if cluster.homonym:
+        linked = directory.links.get(cluster.keys[0]) if cluster.keys else None
+        if linked and _approved_variant(cluster, linked, directory):
+            return _Match("enlace", [linked])
         return _Match("homonimo", directory.by_name.get(cluster.name_key) or _later_candidates(cluster, directory))
     if cluster.dni:
         owners = directory.by_dni.get(cluster.dni, [])
@@ -1247,9 +1319,16 @@ def _match_cluster(cluster: _Cluster, directory: _Directory) -> _Match:
     return _Match("nuevo")
 
 
+def _approved_variant(cluster, pid, directory):
+    return bool(cluster.keys) and all(
+        (pid, r.period_code, r.group_code, cluster.keys[0]) in directory.confirmed for r in cluster.rows)
+
+
 def _plan(cluster: _Cluster, match: _Match, person: Person | None, directory: _Directory) -> dict:
     inscription = _inscription_state(cluster, person)
     changes = _changes(cluster, person, directory) if person is not None else []
+    if person and match.kind == "enlace" and _approved_variant(cluster, person.id, directory):
+        changes = [item for item in changes if item["field"] != "Nombre"]
     contradictory = any(item["kind"] == "contradictorio" for item in changes)
     fills = any(item["kind"] == "completar" for item in changes)
     shared = bool(person is not None and _shared_edit(cluster, person, directory))
@@ -1382,6 +1461,7 @@ def _proposed(cluster: _Cluster, source: SourceRow, plan: dict) -> dict:
         "candidates": plan["candidates"],
         "shared_guardian": plan["shared_guardian"],
         "baja": plan["baja"],
+        "deposit_header": source.deposit_header,
         "sheet": source.sheet,
         "excel_row": source.excel_row,
     }
@@ -1450,6 +1530,24 @@ def _directory(session: Session) -> _Directory:
     for person_id, modality, shift, group_code, period_code in enrollment_rows:
         covers.setdefault(person_id, []).append((modality, shift or "", group_code or "", period_code or ""))
     directory = _Directory(people, by_name, by_dni, links, names, by_prefix, phones, guardians)
+    for pid, period, group, payload in session.execute(select(
+            ImportRow.person_id, ImportRow.period_code, ImportRow.group_code, ImportRow.proposed_json
+    ).where(ImportRow.enrollment_id.is_not(None), ImportRow.proposed_json.contains('"reviewed_as"'))):
+        data = json.loads(payload)
+        if data.get("confirmed_name") and data.get("reviewed_as"):
+            directory.confirmed.add((pid, period, group, data["original_key"]))
+    # Solo se reutiliza un turno aprobado para esa misma fila y una cuenta aún activa.
+    for pid, period, group, payload, shift in session.execute(
+            select(ImportRow.person_id, ImportRow.period_code, ImportRow.group_code,
+                   ImportRow.proposed_json, Enrollment.shift)
+            .join(Enrollment, Enrollment.id == ImportRow.enrollment_id)
+            .where(Enrollment.status=="activa", Enrollment.modality=="mes",
+                   Enrollment.person_id==ImportRow.person_id)):
+        old = json.loads(payload)
+        keys = _source_keys(old)
+        if keys and old.get("shift")==shift:
+            directory.approved_months.add((pid, period, group, keys[0], old.get("shift_raw",""),
+                                           bool(old.get("temporada")), shift))
     directory.by_token = by_token
     for key in by_token:
         for token in key.split("|"):
@@ -1570,7 +1668,7 @@ def _pending_origin(session: Session, row: ImportRow) -> int | None:
 
 
 def consolidation_key(accounts):
-    state = [(e.id, e.person_id, e.group_id, e.period_id, e.shift, e.agreed_total_cents,
+    state = [(e.id, e.person_id, e.season_id, e.group_id, e.period_id, e.shift, e.modality, e.agreed_total_cents,
               sorted((p.id, p.amount_cents, p.status) for p in e.payments))
              for e in sorted(accounts, key=lambda e: e.id)]
     return hashlib.sha256(json.dumps(state).encode()).hexdigest()
@@ -1590,20 +1688,30 @@ def _consolidate(session, person, season, group, shift, proposed, row, periods):
     paid = [p for e in accounts for p in e.payments if p.status == "confirmado"]
     if months:
         if proposed.get("consolidate") != consolidation_key(accounts):
-            raise ApplyConflict(f"Legajo {person.id}: revisá las cuentas actuales y confirmá la consolidación en la vista previa.")
+            raise ApplyConflict(f"Legajo {person.id}: revisá las cuentas actuales y confirmá que querés unificar los meses en la vista previa.")
+        missing = [p.label for p in periods.values() if p.id not in {e.period_id for e in months}]
+        if len(months)>=2 and missing and not current and proposed.get("extend")!="1":
+            raise ApplyConflict("Confirmá expresamente la ampliación a "+", ".join(missing)+".")
+        from akua.services.historical import latest
+        if any((latest(session,e.id) or {}).get("action")=="confirmar" for e in months):
+            raise ApplyConflict("Antes de unificar los meses, completá los montos desconocidos o deshacé las confirmaciones de pago.")
         if any(e.period.code not in periods or e.period.id != periods[e.period.code].id for e in months):
             raise ApplyConflict("Hay un período incompatible. Revisá las cuentas por separado.")
+        if any(e.agreed_total_cents is not None and
+               sum(p.amount_cents for p in e.payments if p.status == "confirmado") > e.agreed_total_cents
+               for e in accounts):
+            raise ApplyConflict("Revisá los excedentes de cada cuenta antes de unificar los meses.")
         if any(e.starts_on or e.ends_on for e in accounts):
-            raise ApplyConflict("Hay fechas particulares incompatibles. Revisá los períodos antes de consolidar.")
+            raise ApplyConflict("Hay fechas particulares incompatibles. Revisá los períodos antes de unificar los meses.")
         if paid or any(e.agreed_total_cents is not None for e in accounts):
             try:
                 total = parse_money(proposed.get("new_total", ""), allow_zero=True)
             except ValueError:
                 total = None
             if total is None or total > 2**63-1 or total < sum(p.amount_cents for p in paid) or any(not p.account_snapshot for p in paid):
-                raise ApplyConflict("Conciliación pendiente. Indicá el nuevo acuerdo de temporada que cubra lo cobrado. No se trasladan pagos sin instantánea.")
+                raise ApplyConflict("Revisá el precio de la temporada. Debe cubrir lo ya cobrado. También se necesitan los datos originales de cada pago.")
             if current and current.agreed_total_cents not in (None, total):
-                raise ApplyConflict("El acuerdo no coincide con el de la temporada activa. Revisá la cuenta antes de consolidar.")
+                raise ApplyConflict("El acuerdo no coincide con el de la temporada activa. Revisá la cuenta antes de unificar los meses.")
     account = current or Enrollment(person_id=person.id, season_id=season.id, group_id=group.id,
         modality="temporada", shift=shift, status="activa", starts_on=None,
         ends_on=None, notes=(proposed.get("observation") or "")[:2000],
@@ -1613,9 +1721,13 @@ def _consolidate(session, person, season, group, shift, proposed, row, periods):
     session.flush()
     for old in months:
         old.status = "baja"
-        old.notes += f"\nReemplazada por temporada #{account.id} en importación {row.batch_id}."
+        via = f"importación {row.batch_id}" if row else "confirmación en el legajo"
+        old.notes += f"\nReemplazada por temporada #{account.id} · {via}."
         for payment in list(old.payments):
             old.notes += f" Movimiento #{payment.id}."
+            if payment.period_id not in (None, old.period_id):
+                raise ApplyConflict("El mes del pago no coincide con el de la inscripción.")
+            payment.period_id = old.period_id
             payment.enrollment = account
         for source in session.scalars(select(ImportRow).filter_by(enrollment_id=old.id)):
             if source.person_id != person.id or source.group_code != group.code or source.period_code != old.period.code:
@@ -1647,6 +1759,13 @@ def _attach_related_rows(session: Session, batch_id: int) -> None:
             other = heads.get(item.get("cluster") or "")
             if other is None or other.cluster_key == row.cluster_key or other.id in seen:
                 continue
+            if (other.decision == "enlazado" and other.issue_key and row.decision == "crear"
+                    and row.category == "nuevo" and not row.person_id):
+                # Mantener las dos grafías pendientes al volver a analizar el archivo.
+                # De otro modo la variante principal se convertiría en alta independiente.
+                row.decision = "enlazado"
+                row.issue_key = other.issue_key
+                row.safe = False
             seen.add(other.id)
             other_proposed = json.loads(other.proposed_json or "{}")
             name = other_proposed.get("child_name") or "Sin nombre"
@@ -1692,6 +1811,13 @@ def _annotate_relations(clusters: list[_Cluster]) -> None:
                 seen_pairs.add(pair)
                 reason = _possible_same_child(left, right)
                 if not reason:
+                    if ((_contacts_block(left, right) or (left.dni and right.dni and left.dni != right.dni))
+                            and (left.token_key == right.token_key or
+                                 (left.dni and right.dni and _name_similarity(left, right)))):
+                        for candidate in (left, right):
+                            candidate.homonym = True
+                            for source in candidate.rows:
+                                source.warnings.append("Hay un nombre similar con otro teléfono, tutor o DNI. Verificá la identidad.")
                     continue
                 _add_relation(left, right.key, reason)
                 _add_relation(right, left.key, reason)
@@ -1710,7 +1836,8 @@ def _annotate_relations(clusters: list[_Cluster]) -> None:
             item.within_file_lead = single and item in leaders
             item.season_in_group = mentioned
     for cluster in clusters:
-        if cluster.homonym and cluster.relations:
+        if cluster.homonym and cluster.relations and not any(
+                "Verificá la identidad" in warning for item in cluster.rows for warning in item.warnings):
             cluster.homonym = False
         cluster.shift_hint = _shift_hint(cluster, by_key)
 
@@ -1722,7 +1849,7 @@ def _add_relation(cluster: _Cluster, key: str, reason: str) -> None:
 
 
 def _possible_same_child(left: _Cluster, right: _Cluster) -> str:
-    if _contacts_block(left, right):
+    if (left.dni and right.dni and left.dni != right.dni) or _contacts_block(left, right):
         return ""
     groups_left = {row.group_code for row in left.rows if row.group_code}
     groups_right = {row.group_code for row in right.rows if row.group_code}
@@ -1769,6 +1896,11 @@ def _name_similarity(left: _Cluster, right: _Cluster) -> str:
         return "El nombre coincide."
     if set(first) == set(second):
         return "El nombre y el apellido están en otro orden."
+    if len(first) == len(second) == 2:
+        for a, b in (second, second[::-1]):
+            for x, y, u, v in ((first[0], a, first[1], b), (first[1], b, first[0], a)):
+                if x == y and u != v and min(len(u), len(v)) >= 4 and (u.startswith(v) or v.startswith(u)):
+                    return "Coincide una parte del nombre y la otra parece abreviada."
     if len(first) == len(second):
         close, reordered, changed = _pair_tokens(first, second)
         if close and reordered and changed:
@@ -1990,16 +2122,19 @@ def _other_span(proposed: dict) -> bool:
 
 def _offer_enrollment(source: SourceRow, plan: dict, person: Person | None, directory: _Directory) -> tuple[str, str]:
     state = plan["inscription_state"]
+    if (person and plan["decision"] == "conservar" and plan["category"] == "conflicto_inscripcion"
+            and _season_covers(person.id, source, directory) and not _source_other_span(source)):
+        return "", "cubierta"
     if plan["category"] in {"invalido", "conflicto_identidad", "duplicado", "conflicto_inscripcion"}:
         return "", state
     if plan["decision"] in {"omitir", "pendiente"}:
         return "", state
+    if person is not None and _season_covers(person.id, source, directory) and not _source_other_span(source):
+        return "", "cubierta"
     if plan.get("season_mentioned") or source.temporada or _source_other_span(source):
         return "", "pendiente"
     if source.shift not in SHIFTS or not source.period_code or not source.group_code:
         return "", "pendiente"
-    if person is not None and _season_covers(person.id, source, directory):
-        return "", "cubierta"
     if person is not None and _month_conflicts(person.id, source, directory):
         return "", "conflicto"
     return "mes", "propuesta"

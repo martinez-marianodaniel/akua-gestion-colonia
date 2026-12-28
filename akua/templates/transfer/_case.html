@@ -1,0 +1,85 @@
+{% set c = person.case %}{% set d = c.draft %}{% set prefix = 'caso-' ~ c.id ~ '-' %}
+{% set main = c.data[c.primary] %}
+<article class="whole-case" data-case data-variants="{{ person.variants }}" data-rows="{{ c.rows|length }}" data-initial-season="{{ c.season|int }}" data-pay-choice="{{ person.pay_choice|int }}" data-amount="{{ c.amount or 0 }}" data-deposit="{{ c.deposit or 0 }}">
+  <input type="hidden" name="caso" value="{{ c.id }}">
+  <div class="section-row"><h2 class="section-title" data-title>{{ d.first or main.first_name }} {{ d.last or main.last_name }}</h2>
+    <strong>{{ 'Posible coincidencia' if c.identity else 'Temporada propuesta' }} · {{ c.rows|length }} {{ 'fila' if c.rows|length==1 else 'filas' }}</strong>
+  </div>
+  {% if c.identity %}
+  <details class="case-source"><summary>Por qué pueden ser la misma persona</summary><p>En el Excel figura como <strong>{{ c.names|join(' / ') }}</strong>. {{ main.reasons|first if main.reasons else "Coinciden el grupo y parte del nombre en meses distintos." }}</p></details>
+  <div class="case-options">
+    {% for key,label in [('same','Es el mismo chico'),('different','Son personas diferentes'),('later','Revisar más adelante')] %}
+    <label><input type="radio" name="{{ prefix }}identity" value="{{ key }}" {% if d.identity==key %}checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+  </div>
+  {% else %}
+  <label class="check"><input type="checkbox" name="{{ prefix }}approve" value="1" {% if d.approve %}checked{% endif %}> Confirmo la inscripción propuesta</label>
+  {% endif %}
+  <div data-plan>
+    <p class="review-caption">Inscripción propuesta</p>
+    <p><strong data-mode>{{ 'Temporada completa' if c.season else 'Meses individuales' }}</strong> · Grupo {{ c.group }} · <span data-shift></span> · {{ c.periods|join(' · ') }}</p>
+    {% if c.shift and c.rows|length > 1 %}<p class="hint">Turno sugerido según {% for row in c.rows if c.data[row.id].shift %}{{ row.sheet_name }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    <div data-season-plan>
+      <p class="review-caption">Precio y pagos</p>
+      <div class="case-figures">
+        <span>Precio propuesto <strong data-price>{{ ars(c.price) if c.price else 'Sin definir' }}</strong></span>
+        <span>Total abonado propuesto <strong data-paid>{{ ars(c.amount) if c.amount else 'Por revisar' }}</strong></span>
+        <span data-due></span>
+      </div>
+      {% if c.amount %}
+      <details class="case-source"><summary>Cómo se calculó la propuesta</summary><p class="hint">{% if c.short %}«{{ c.short|join('», «') }}» coincide con {% endif %}{{ ars(c.amount) }} en {% for ref in c.refs %}{{ ref.sheet_name }}{% if not loop.last %} y {% endif %}{% endfor %}. «{{ c.evidence|unique|join('», «') }}» sugiere un solo pago de temporada.</p></details>
+      <div data-money class="money-choice">
+      {% if c.deposit %}
+        <strong>¿La seña de {{ ars(c.deposit) }} ya está incluida o fue un pago adicional?</strong>
+        <div class="case-options">
+          {% for key,label in [('included','Incluida en los ' ~ ars(c.amount)),('extra','Abonada adicionalmente'),('unknown','Todavía sin determinar')] %}
+          <label><input type="radio" name="{{ prefix }}money" value="{{ key }}" {% if d.money==key %}checked{% endif %}> {{ label }}</label>
+          {% endfor %}
+        </div>
+        <label class="check" data-split hidden><input type="checkbox" name="{{ prefix }}split" value="1" {% if d.split %}checked{% endif %}> Confirmo dos pagos separados de {{ ars(c.deposit) }} y {{ ars(c.amount-c.deposit) }} (opcional)</label>
+      {% else %}
+        <label class="check"><input type="checkbox" name="{{ prefix }}money" value="full" {% if d.money=='full' %}checked{% endif %}> Confirmo que se recibió el pago completo de {{ ars(c.amount) }}</label>
+      {% endif %}
+      </div>
+      {% else %}
+      {% if c.historical %}
+      <label class="check"><input type="checkbox" name="{{ prefix }}historic" value="1" {% if d.historic=='1' %}checked{% endif %}> Confirmar temporada pagada con monto desconocido</label>
+      {% else %}
+      <p class="hint">El Excel menciona una temporada. Revisá los montos. Esta propuesta no registra pagos.</p>
+      {% endif %}
+      {% endif %}
+      {% if c.rows|length==2 %}
+      <label class="check warn-box"><input type="checkbox" name="{{ prefix }}extend" value="1" {% if d.extend=="1" %}checked{% endif %}> Confirmo incorporar {{ c.additional|join(', ') }} al contratar la temporada completa.</label>
+      {% endif %}
+    </div>
+    <details class="case-edit" {% if not c.shift %}open{% endif %}><summary>Corregir nombre, turno o precio</summary>
+      <div class="season-inputs">
+        <label class="field">Registro principal<select name="{{ prefix }}primary">
+          {% for r in c.rows %}{% set info=c.data[r.id] %}
+          <option value="{{ r.id }}" data-first="{{ info.first_name }}" data-last="{{ info.last_name }}" {% if (d.primary or c.primary|string)==r.id|string %}selected{% endif %}>{{ info.child_name }} · {{ r.sheet_name }}</option>
+          {% endfor %}
+        </select></label>
+        <label class="field">Nombre *<input name="{{ prefix }}first" maxlength="80" value="{{ d.first or main.first_name }}"></label>
+        <label class="field">Apellido *<input name="{{ prefix }}last" maxlength="80" value="{{ d.last or main.last_name }}"></label>
+        <label class="field">Turno *<select name="{{ prefix }}shift">
+          {% for key,label in [('','Elegir turno'),('manana','Mañana'),('tarde','Tarde'),('jornada','Jornada completa')] %}
+          <option value="{{ key }}" {% if (d.shift or c.shift)==key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select></label>
+        <label class="field">Modalidad<select name="{{ prefix }}mode">
+          {% for key,label in [('mes','Meses individuales'),('temporada','Temporada completa')] %}
+          <option value="{{ key }}" {% if (d.mode or ('temporada' if c.season else 'mes'))==key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select></label>
+        <label class="field" data-price-field>Precio de la temporada (opcional)<input inputmode="decimal" name="{{ prefix }}price" value="{{ d.get('price', ars(c.price)[2:] if c.price else '') }}"></label>
+      </div>
+    </details>
+  </div>
+  <details class="case-source"><summary>Ver filas originales del Excel</summary>
+    {% for r in c.rows %}{% set info=c.data[r.id] %}
+    <p><strong>{{ r.sheet_name }} · fila {{ r.excel_row }}</strong> · {{ info.child_name }} · {{ info.shift_raw or 'Sin turno' }} · {{ info.tutor_name or 'Sin tutor' }} {{ info.phone_1 }} {{ info.phone_2 }} {{ info.observation }}
+      {% for cell in c.cells[r.id] %} · {{ cell.column_letter }}{{ cell.excel_row }} «{{ cell.raw_text }}»{% endfor %}</p>
+    {% endfor %}
+  </details>
+  <p class="case-result" data-conclusion aria-live="polite">Pendiente de confirmación</p>
+</article>

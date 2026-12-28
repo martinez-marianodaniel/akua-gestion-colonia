@@ -36,9 +36,12 @@ def validate(folder, profile):
         if (con.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
                 or con.execute("PRAGMA foreign_key_check").fetchone()
                 or con.execute("SELECT profile FROM installations WHERE id=1").fetchone() != (profile,)
-                or revisions not in (expected,expected[:12],expected[:11])):
+                or revisions not in (expected,expected[:17],expected[:16],expected[:15],expected[:14],expected[:13],expected[:12],expected[:11])):
             raise ValueError
-        for pid, name, size in con.execute("SELECT person_id,stored_name,byte_size FROM documents"):
+        files = "SELECT person_id,stored_name,byte_size FROM documents"
+        if len(revisions)>=18:
+            files += " WHERE stored_name IS NOT NULL"
+        for pid, name, size in con.execute(files):
             member = f"documentos/{pid}/{name}"
             if not MEMBER.fullmatch(member) or (folder / member).stat().st_size != size:
                 raise ValueError

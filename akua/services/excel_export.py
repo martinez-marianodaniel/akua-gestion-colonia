@@ -144,7 +144,7 @@ def _lines(session: Session, filters) -> list[list]:
             primary.c.tutor,
             primary.c.phone_1,
             primary.c.phone_2,
-            primary.c.email,
+            primary.c.email, Enrollment.id,
         )
         .join(Enrollment, Enrollment.person_id == Person.id)
         .join(AgeGroup, AgeGroup.id == Enrollment.group_id)
@@ -178,6 +178,10 @@ def _lines(session: Session, filters) -> list[list]:
 
         statement = _where_query(statement, filters.q, filters.buscar)
     lines: list[list] = []
+    from akua.services.historical import code as historical_code, states, events
+    from akua.services.interpretation import uncertain_accounts
+    administrative = states(events(session))
+    uncertain = uncertain_accounts(session)
     seen: set[int] = set()
     for row in session.execute(statement):
         seen.add(int(row[0]))
@@ -187,13 +191,21 @@ def _lines(session: Session, filters) -> list[list]:
             sena_count=int(row[11] or 0),
             other_count=int(row[12] or 0),
         )
+        status = historical_code(administrative.get(row[-1]), status, row[-1] in uncertain,
+                                 only_deposit=row[9] is None and row[11] and not row[12])
         if filters.estado and status != filters.estado:
             continue
         if filters.ficha and not _ficha(row[13], row[14], filters.ficha):
             continue
         agreed = row[9]
-        paid_cents = int(row[10] or 0) if agreed is not None else None
+        paid_cents = int(row[10] or 0) if agreed is not None or row[10] else None
         balance = None if agreed is None else int(agreed) - int(row[10] or 0)
+        if row[-1] in administrative or row[-1] in uncertain:
+            paid_cents = int(row[10]) if row[10] else None
+            if status=="pagado_historico" or status=="pagado":
+                balance = 0
+            elif status=="senado_historico" or row[-1] in uncertain:
+                balance = None
         medical = row[13] or "sin_informar"
         lines.append(
             [

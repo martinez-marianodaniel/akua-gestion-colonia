@@ -11,10 +11,15 @@
     <section class="card page-card">
       {% if result.error or batch.status == 'fallido' %}
       <h1>Importación no realizada</h1>
-      <p class="field-error" role="alert">No se aplicó ningún cambio. {{ result.error or "La base quedó como estaba." }}</p>
+      <p class="field-error" role="alert">No se aplicó ningún cambio. {{ result.error or "Tus datos siguen como estaban." }}</p>
       {% elif not result.resolved and (result.pending or 0) > 0 and (result.created_people or 0) == 0 and (result.updated_people or 0) == 0 and (result.created_enrollments or 0) == 0 %}
+      {% if carried %}
+      <h1>Archivo revisado sin altas nuevas</h1>
+      <p class="lede">Hay {{ carried }} {{ 'caso pendiente' if carried == 1 else 'casos pendientes' }} de una carga anterior. Revisá las decisiones en esa importación.</p>
+      {% else %}
       <h1>Importación no realizada</h1>
       <p class="lede">Quedan decisiones pendientes. Revisá el legajo, el turno y la modalidad de cada fila antes de aplicar.</p>
+      {% endif %}
       {% elif batch.status == 'parcial' or (result.pending or 0) > 0 %}
       <h1>Importación completada con pendientes</h1>
       <p class="lede">Los registros aprobados ya están en AKUA. Lo pendiente se puede resolver después, sin volver a cargar el archivo.</p>
@@ -28,25 +33,56 @@
       <p class="lede">Los registros aprobados ya están en AKUA.</p>
       {% endif %}
       {% endif %}
+      <div class="review-stats result-stats">
+        <span><b>{{ accumulated.created_people or 0 }}</b>Legajos nuevos</span>
+        <span><b>{{ accumulated.created_enrollments or 0 }}</b>Inscripciones nuevas</span>
+        <span><b>{{ accumulated.advances or 0 }} / {{ accumulated.payments or 0 }}</b>Señas / Otros pagos</span>
+        <span><b>{{ ars(accumulated.received or 0) }}</b>Recibido al importar</span>
+      </div>
+      {% if accumulated.administrative %}
+      <p class="admin-note" data-admin-count><strong>{{ accumulated.administrative }} {{ 'cuenta confirmada' if accumulated.administrative==1 else 'cuentas confirmadas' }} con monto desconocido</strong> · Solo los pagos con monto se incluyen en la recaudación.</p>
+      {% endif %}
+      {% if financial or possible or result.pending %}
+      <div class="result-review">
+        <h2>Para revisar</h2>
+        {% if batch.status in ['parcial','analizado'] and result.pending %}
+        <a href="{{ url_for('transfer.preview', batch_id=batch.id, vista='revision') }}">Identidad e inscripción · {{ result.pending }} filas pendientes{% if possible %} · {{ possible }} posibles coincidencias{% endif %}</a>
+        {% endif %}
+        {% if financial %}
+        <a href="{{ url_for('transfer.finance', origen='resultado', lote=batch.id, solo_lote=1) }}">Pagos · {{ financial }} {{ 'dato por verificar' if financial==1 else 'datos por verificar' }} en los legajos de este archivo</a>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% set extended = (result.resolved or {})|length > 3 or (result.interpretations or [])|length > 3 %}
+      {% if extended %}<details><summary>Ver decisiones aplicadas por chico</summary>{% endif %}
+      {% for item in result.interpretations or [] %}
+      <p>Legajo {{ item.person }} · Temporada completa · Precio {{ ars(item.price) if item.price else 'sin definir' }} ·
+        {% if item.received %}Recibido {{ ars(item.received) }}{% if item.received > item.price %} · Excedente {{ ars(item.received - item.price) }}{% else %} · Saldo {{ ars(0) }}{% endif %}
+        {% elif item.decision=="historico" %}Pagado · Monto desconocido
+        {% else %}Pago pendiente de revisión. No se registró dinero.{% endif %}</p>
+      {% endfor %}
+      {% if result.monthly_total %}<p>Señas mensuales confirmadas{% if result.partial_total %} fuera del grupo de parciales{% endif %} · {{ ars(result.monthly_total) }}</p>{% endif %}
       {% if result.resolved %}
       <p role="status"><strong>Decisiones aplicadas</strong></p>
       {% for pid, label in result.resolved.items() %}
       <p><a href="{{ url_for('kids.detail', person_id=pid, _anchor='inscripciones') }}">Abrir legajo {{ pid }} · {{ label }}</a></p>
       {% endfor %}
       {% endif %}
-      <ul class="family-list">
-        <li>Legajos creados: {{ accumulated.created_people or result.created_people or 0 }}</li>
-        <li>Legajos actualizados: {{ accumulated.updated_people or result.updated_people or 0 }}</li>
-        <li>Tutores incorporados: {{ accumulated.created_guardians or result.created_guardians or 0 }}</li>
-        <li>Inscripciones creadas: {{ accumulated.created_enrollments or result.created_enrollments or 0 }}</li>
-        <li>Registros sin cambios: {{ accumulated.unchanged or result.unchanged or 0 }}</li>
-        <li>Pendientes de revisión: {{ result.pending or 0 }}</li>
-        <li>Datos financieros pendientes: {{ result.finance_pending or 0 }}</li>
-      </ul>
+      {% if extended %}</details>{% endif %}
+      <details><summary>Detalle de la importación y copia de seguridad</summary>
+        <p>Legajos actualizados · {{ accumulated.updated_people or 0 }} · Tutores incorporados · {{ accumulated.created_guardians or 0 }} · Registros sin cambios · {{ accumulated.unchanged or 0 }}</p>
+        {% if result.pending %}<p>Filas de identidad o inscripción · Pendientes de revisión: {{ result.pending }}</p>{% endif %}
+        {% if batch.backup_name %}<p>Copia de seguridad previa · {{ batch.backup_name }}</p>{% endif %}
+      </details>
+      {% if deposit_count %}
+      <p><a class="btn btn-primary" href="{{ url_for('transfer.deposits',lote=batch.id) }}">Revisar señas de este Excel ({{ deposit_count }})</a></p>
+      {% endif %}
+      {% if financial %}
+      <p class="note">Los valores del Excel se conservan. Solo las señas y los cobros confirmados se descuentan del saldo.</p>
+      {% endif %}
       {% for item in result.pending_batches or [] %}
-      <p><a href="{{ url_for('transfer.preview', batch_id=item, vista='revision') }}">Abrir el pendiente original</a></p>
+      <p><a href="{{ url_for('transfer.preview', batch_id=item, vista='revision') }}">Revisar en la importación anterior</a></p>
       {% endfor %}
-      {% if result.backup %}<p class="note">Respaldo previo: {{ result.backup }}</p>{% elif batch.backup_name %}<p class="note">Respaldo previo: {{ batch.backup_name }}</p>{% endif %}
       <div class="form-actions">
         <a class="btn btn-primary" href="{{ url_for('kids.index') }}">Ver chicos</a>
         {% if batch.status in ['parcial', 'analizado'] %}

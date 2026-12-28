@@ -1,0 +1,15 @@
+  <details class="season-action price-editor">
+    <summary>{{ 'Definir' if ledger.total==none else 'Editar' }} {{ 'precios acordados' if ledger.rows|length>1 else 'precio acordado' }}</summary>
+    <form method="post" action="{{ url_for('payments.season_operation',person_id=kid.id) }}">
+      {% include 'kids/_season_fields.html' %}
+      <input type="hidden" name="accion" value="precios">
+      <input type="hidden" name="desde" value="inscripciones">
+      <p>Precio completo, sin descontar señas. AKUA no calcula promociones ni recargos.</p>
+      <div class="season-inputs">{% for e in ledger.rows %}
+        <label class="field">{{ e.period_label }} ($, opcional)
+          <input name="acordado-{{ e.id }}" inputmode="decimal" value="{{ e.agreed_label[2:] if e.balance_cents!=none else '' }}">
+        </label>
+      {% endfor %}</div>
+      <button class="btn btn-primary btn-small" name="guardar" value="1">Guardar precio acordado</button>
+    </form>
+  </details>

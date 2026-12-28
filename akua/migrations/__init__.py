@@ -19,6 +19,11 @@ from akua.migrations.v010_profiles_and_legacy_payments import upgrade as upgrade
 from akua.migrations.v011_forms import upgrade as upgrade_v011
 from akua.migrations.v012_inbox import upgrade as upgrade_v012
 from akua.migrations.v013_review import upgrade as upgrade_v013
+from akua.migrations.v014_period_payments import preserve_database, upgrade as upgrade_v014
+from akua.migrations.v015_season_import import upgrade as upgrade_v015
+from akua.migrations.v016_partial_import import upgrade as upgrade_v016
+from akua.migrations.v017_history import upgrade as upgrade_v017
+from akua.migrations.v018_documents import upgrade as upgrade_v018
 from akua.services.profile import ensure_profile_row
 
 MIGRATIONS: tuple[tuple[int, object], ...] = (
@@ -35,6 +40,11 @@ MIGRATIONS: tuple[tuple[int, object], ...] = (
     (11, upgrade_v011),
     (12, upgrade_v012),
     (13, upgrade_v013),
+    (14, upgrade_v014),
+    (15, upgrade_v015),
+    (16, upgrade_v016),
+    (17, upgrade_v017),
+    (18, upgrade_v018),
 )
 
 
@@ -55,6 +65,16 @@ def upgrade(engine: Engine) -> None:
                 "SELECT revision FROM schema_migrations"
             ).fetchall()
         }
+        if applied and 14 not in applied:
+            preserve_database(connection)
+        elif applied and 15 not in applied and len(MIGRATIONS) >= 15:
+            preserve_database(connection, 15)
+        elif applied and 16 not in applied and len(MIGRATIONS) >= 16:
+            preserve_database(connection, 16)
+        elif applied and 17 not in applied and len(MIGRATIONS)>=17:
+            preserve_database(connection, 17)
+        elif applied and 18 not in applied and len(MIGRATIONS)>=18:
+            preserve_database(connection, 18)
         for revision, step in MIGRATIONS:
             if revision in applied:
                 continue

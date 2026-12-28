@@ -432,12 +432,6 @@ h1, h2, h3, p { margin: 0; }
 }
 
 .badge-grupo { background: var(--info-bg); color: var(--info); }
-.badge-pagado, .badge-recibida { background: var(--good-bg); color: var(--good); }
-.badge-senado, .badge-sin_informar { background: var(--info-bg); color: var(--info); }
-.badge-sin_informar { background: var(--neutral-bg); color: var(--neutral); }
-.badge-parcial, .badge-no_entregada { background: var(--warn-bg); color: var(--warn); }
-.badge-sin_pagar { background: var(--bad-bg); color: var(--bad); }
-.badge-pendiente_revision { background: var(--neutral-bg); color: var(--neutral); }
 .badge-baja { background: var(--bad-bg); color: var(--bad); }
 
 .avatar, .portrait, .avatar-empty, .portrait-empty {
@@ -1254,7 +1248,7 @@ textarea[data-crece] { min-height: 36px; max-height: 140px; resize: vertical; ov
 }
 .import-line { grid-template-columns: minmax(160px, 1.4fr) .7fr .9fr .7fr minmax(120px, 1fr) .9fr; }
 .import-line.is-review { background: color-mix(in srgb, var(--brand-2) 8%, transparent); }
-.import-case { grid-column: 1 / -1; }
+.import-case, .import-money-preview { grid-column: 1 / -1; }
 .choice-row { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 8px 0; }
 @media (max-width: 1100px) {
   .import-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1282,7 +1276,7 @@ textarea[data-crece] { min-height: 36px; max-height: 140px; resize: vertical; ov
 .finance .conflicto { border:1px solid currentColor; }
 .finance-line:has([data-for]:not([hidden])) { justify-content:flex-start; margin-top:10px; }
 .finance .pill.revisado { background:var(--good-bg); color:var(--good); }
-.finance .pill.conflicto { background:var(--warn-bg); color:var(--warn); }
+.finance .pill.conflicto, .finance .pill.sin_inscripcion { background:var(--warn-bg); color:var(--warn); }
 .finance form.import-review { gap:0; }
 .finance [data-finance] { padding:12px 18px; margin:0 0 8px; }
 .finance [data-finance] h3 { margin:2px 0; }
@@ -1383,7 +1377,8 @@ textarea[data-crece] { min-height: 36px; max-height: 140px; resize: vertical; ov
 .medical-status { margin:10px 0 14px; }
 .medical-status > div { flex:1 1 138px; min-width:0; }
 .medical-status span,.medical-facts dt { font-weight:500; font-size:13px; color:var(--ink-soft); }
-.medical-status strong { display:block; margin-top:3px; color:var(--brand); }
+.medical-status strong { display:block; margin-top:3px; }
+.medical-status strong:not(.badge) { color:var(--brand); }
 .medical-status .btn { white-space:normal; width:100%; }
 .medical-summary h3,.medical-summary .section-row,.family-form h3,.family-form p { margin:0; }
 .medical-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr)); gap:10px 14px; margin:12px 0; }
@@ -1409,3 +1404,257 @@ textarea[data-crece] { min-height: 36px; max-height: 140px; resize: vertical; ov
 }
 .comparison .answer-row { overflow-wrap:anywhere; }
 .comparison .choice-keep:disabled,.comparison .choice-use:has(:disabled) {opacity:.65; cursor:default;}
+
+/* A-01. Resumen y decisiones financieras del legajo. */
+.season-ledger, .season-action { margin: 0 0 14px; min-width: 0; }
+#pagos .season-ledger { padding:12px 16px; margin-bottom:12px; }
+.account-title { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; }
+.account-title .price-link { margin:0 0 0 auto; font-size:14px; }
+.covered-periods { margin:6px 0 0; font-size:14px; }
+.covered-periods strong, .season-totals .paid dd { color:var(--good); }
+.season-totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); margin:10px 0 0; border-top:1px solid var(--line); padding-top:10px; gap:10px; }
+.season-totals div + div { padding-left:14px; border-left:1px solid var(--line); }
+.season-totals dt { color:var(--ink-soft); font-size:14px; }
+.season-totals dd { margin:2px 0 0; font-size:17px; font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.season-totals div:last-child dd { font-size:19px; font-weight:750; }
+.season-totals .due dd { color:var(--warn); }
+.season-ledger .ledger-wrap { margin-top:10px; }
+.season-action summary { cursor:pointer; color:var(--link); font-weight:650; padding:5px 0; }
+.season-action summary:focus-visible { outline:2px solid var(--focus); }
+.season-ledger .season-action { margin:10px 0 0; }
+.season-inputs, .season-picks { display:flex; flex-wrap:wrap; gap:12px 20px; margin:12px 0; }
+.season-inputs .field { flex:1 1 200px; max-width:320px; }
+.season-action .check, [data-sum] .check { margin:10px 0; }
+.season-action .ledger td:first-child { min-width:175px; overflow-wrap:anywhere; }
+[data-sum] output { color:var(--brand); font-size:18px; }
+.deposit-list { max-height:44vh; }
+.deposit-list th { position:sticky; top:0; background:var(--bg-sunken); z-index:1; }
+.deposit-list input[type=checkbox] { width:18px; height:18px; accent-color:var(--brand-2); }
+.account-heading { margin-top:20px; }
+
+.season-ledger a, .season-action a { color:var(--link); }
+.season-ledger .ledger tr[aria-current="true"] { background:var(--row-active); }
+
+/* Revisión integral de un chico */
+.whole-case { border-block-start: 1px solid var(--line); padding: 16px 0; min-width: 0; overflow-wrap: anywhere; }
+.whole-case p { margin: 8px 0; }
+.case-options, .case-figures { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.case-options label { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; min-height: 44px; cursor: pointer; }
+.case-options label:has(:checked) { border-color: var(--brand-2); background: color-mix(in srgb,var(--brand-2) 12%,transparent); }
+.case-figures { background: var(--bg-elev); border-radius: 10px; padding: 12px; gap: 12px 30px; }
+.case-figures strong, .case-result { color: var(--brand-2); font-weight: 700; }
+.case-edit summary, .case-source summary { cursor: pointer; padding: 6px 0; }
+.case-edit .field { min-width: 0; max-width: 100%; }
+.case-edit select, .case-edit input { max-width: 100%; }
+.import-review > *, .whole-case > * { min-width: 0; }
+
+/* Revisión administrativa. El pie queda fuera de la zona desplazable. */
+.review-dock, .bulk-intro {
+  display:flex; align-items:center; gap:10px 16px; justify-content:space-between;
+}
+.review-dock {
+  flex:none; padding:12px 22px; background:var(--bg-elev);
+  border-top:1px solid var(--line); box-shadow:0 -4px 18px #00203d0d;
+}
+.review-dock div { flex:1; }
+.review-dock strong { font-size:17px; font-variant-numeric:tabular-nums; }
+.review-dock small, .bulk-items small { display:block; color:var(--ink-soft); font-size:14px; }
+.review-scroll { scroll-padding-block:14px; }
+.review-stats {
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin:16px 0;
+}
+.review-stats > * {
+  padding:10px 12px; border-radius:9px; background:var(--bg); color:var(--ink-soft);
+  font-size:14px; text-decoration:none; overflow-wrap:anywhere;
+}
+.review-stats b { display:block; margin-bottom:3px; font-size:21px; color:var(--ink); }
+.review-stats a { color:var(--link); text-decoration:underline; text-underline-offset:3px; }
+.review-stats a:hover, .bulk-items label:hover { background:var(--row-hover); }
+.review-stats .attention, .case-alert { background:var(--warn-bg); color:var(--warn); }
+.result-stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.result-stats > :last-child { background:var(--info-bg); }
+.result-review { display:grid; gap:10px; margin:20px 0; }
+.result-review a { display:block; padding:12px; border:1px solid var(--line); border-radius:8px; color:var(--link); }
+.import-review summary, .term-card summary { padding:6px 0; color:var(--link); cursor:pointer; font-weight:600; }
+.import-review .scope { font-size:14px; color:var(--ink-soft); font-weight:400; }
+.batch-groups, .attention-heading { margin:20px 0 12px; }
+.batch-groups h2, .attention-heading { font-size:19px; }
+.bulk-rule { margin-top:12px; border:1px solid var(--line); padding:14px 18px 8px; border-radius:12px; }
+.bulk-intro { gap:22px; }
+.bulk-intro p { margin:4px 0; color:var(--ink-soft); max-width:68ch; }
+.bulk-select, .bulk-items label {
+  display:flex; align-items:center; gap:12px; cursor:pointer; padding:10px 12px;
+}
+.bulk-select { flex:none; background:var(--info-bg); border-radius:8px; color:var(--link); }
+.bulk-select b { display:block; font-size:17px; }
+.bulk-rule input[type=checkbox] { width:19px; height:19px; flex:none; margin:0; accent-color:var(--btn-bg); }
+.bulk-items { max-height:288px; overflow:auto; margin:10px 0; scroll-padding:6px; }
+.bulk-items label { border-top:1px solid var(--line); }
+.bulk-items span { flex:1; overflow-wrap:anywhere; }
+.case-alert { grid-column:1/-1; padding:9px 12px; border-radius:8px; }
+.whole-case { margin-bottom:16px; }
+.whole-case .review-caption { color:var(--ink-soft); margin:18px 0 3px; font-weight:600; }
+.case-options label:has(:checked), .bulk-select:has(:checked) { box-shadow:inset 0 0 0 2px var(--link); }
+.case-figures, .partial-choice { background:var(--info-bg); border-radius:10px; padding:12px; }
+.case-source, .clear-records { margin:10px 0; }
+.case-source p { max-width:80ch; }
+.register-payment > summary {
+  padding:5px 0; background:var(--bg-elev); color:var(--ink);
+}
+.register-payment[open] > summary, .partial-choice p, .price-editor summary { margin-bottom:10px; }
+.price-editor:not([open]) summary { margin-bottom:0; }
+.coverage { padding:10px 14px; background:var(--bg); color:var(--ink); border-radius:8px; }
+.coverage.covered { background:var(--good-bg); }
+.price-link { display:inline-block; margin-top:10px; }
+[data-imported-money] { margin-bottom:14px; }
+.term-card .enroll-sub { margin-block:8px 14px; }
+.season-action .ledger summary { font-size:14px; }
+.season-action .ledger .row-actions { flex-wrap:wrap; }
+.season-action .ledger a.btn { margin:0; }
+@media(max-width:1150px) {
+  .review-stats > * { padding:9px; }
+  .review-dock { padding:10px 14px; gap:10px; }
+  .review-dock .btn { font-size:14px; padding:9px; }
+  .review-dock small { font-size:13px; }
+  .season-action .ledger td, .season-action .ledger th { padding:6px; white-space:normal; }
+  .season-action .ledger td:first-child { min-width:120px; }
+}
+@media(max-width:950px) {
+  .review-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .bulk-intro, .review-dock { flex-wrap:wrap; gap:8px; }
+}
+.grouped-case { border-top:1px solid var(--line); }
+.grouped-case > summary { padding:13px 4px; }
+.grouped-case [data-progress] { color:var(--ink-soft); font-weight:400; }
+.grouped-case .whole-case { border-top:0; padding-top:4px; }
+
+/* A04 · confirmaciones y revisión por archivo */
+.review-scroll .page-card { padding:16px 20px; }
+.review-scroll .review-stats { margin:10px 0; }
+.review-scroll .review-stats > * { padding:8px 10px; }
+.review-scroll .review-stats b { font-size:19px; margin:0; }
+.review-scroll .import-review { gap:12px; }
+.review-scroll .batch-groups { margin-top:12px; }
+.review-scroll .bulk-rule { padding:10px 14px 4px; margin-top:8px; }
+.review-scroll .bulk-intro p { margin:2px 0; max-width:76ch; }
+.review-scroll .bulk-select { min-width:178px; padding:8px 12px; }
+.bulk-row { display:flex; gap:12px; align-items:center; border-top:1px solid var(--line); }
+.bulk-row > label { flex:1; border:0; min-width:0; }
+.bulk-row select { min-width:180px; max-width:310px; min-height:38px; background:var(--bg-elev);
+  color:var(--ink); border:1px solid var(--ink-soft); border-radius:7px; padding:6px; margin:5px; }
+.bulk-row:focus-within { background:var(--row-hover); }
+.admin-note { font-size:14px; color:var(--ink-soft); margin:10px 0 0; }
+.admin-action .season-inputs .field { min-width:180px; max-width:360px; }
+.event-row { padding:8px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.event-row p { max-width:85ch; }
+
+.term-card .form-actions { flex-wrap:wrap; }
+.season-action > form > .field { max-width:370px; }
+#pagos .pay-form { max-width:820px; }
+#pagos .season-ledger td .badge { max-width:185px; }
+@media (max-width:1150px) {
+  .review-dock [data-admin-summary] { font-size:13px; line-height:1.25; }
+  .bulk-row select { max-width:232px; }
+  #pagos .season-ledger td, #pagos .season-ledger th { padding:5px; white-space:normal; }
+}
+
+/* A05 · cuentas y documentos */
+/* Se usan las mismas clases en las tarjetas, el listado y el filtro activo. */
+:is(.badge,.status-select):is(.badge-pagado_historico,.badge-recibida,.badge-pagado),
+.status-select option:is([value="pagado_historico"],[value="recibida"],[value="pagado"]) { color:var(--good); background:var(--good-bg); }
+:is(.badge,.status-select):is(.badge-senado_historico,.badge-senado),
+.status-select option:is([value="senado_historico"],[value="senado"]) { color:var(--info); background:var(--info-bg); }
+:is(.badge,.status-select):is(.badge-parcial,.badge-no_entregada),
+.status-select option:is([value="parcial"],[value="no_entregada"]) { color:var(--warn); background:var(--warn-bg); }
+:is(.badge,.status-select).badge-sin_pagar,
+.status-select option:is([value="sin_pagar"]) { color:var(--bad); background:var(--bad-bg); }
+:is(.badge,.status-select).badge-pendiente_revision,
+.status-select option:is([value="pendiente_revision"]) { color:var(--review); background:var(--review-bg); }
+:is(.badge,.status-select):is(.badge-incompleto,.badge-sin_inscripcion,.badge-sin_cargar,.badge-sin_informar),
+.status-select option:is([value="incompleto"],[value="sin_inscripcion"],[value="sin_cargar"],[value="sin_informar"]) { color:var(--neutral); background:var(--neutral-bg); }
+.status-select option[value=""] { background:var(--bg-elev); color:var(--ink); }
+.badge-pagado_historico, .badge-senado_historico, .medical-status .badge { white-space:normal; }
+.medical-status strong.badge { display:inline-flex; font-size:14px; }
+.status-select { font-weight:600; }
+.term-card:only-child { max-width:880px; }
+.term-card .facts { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 12px; }
+.term-card .facts dt { grid-row:1; font-size:13px; }
+.term-card .facts dd { font-weight:700; justify-self:start; white-space:normal; }
+.term-card .form-actions { margin-top:8px; }
+.price-editor { max-width:870px; margin:4px 0 10px; }
+.price-editor form { display:flex; flex-wrap:wrap; align-items:end; gap:8px 14px; }
+.price-editor form p { flex-basis:100%; margin:0; font-size:13px; color:var(--ink-soft); }
+.price-editor .season-inputs { margin:0; gap:8px; }
+.price-editor .season-inputs .field { flex:0 1 178px; min-width:0; }
+.price-editor button { margin:0; min-height:38px; }
+.payment-layout { display:grid; grid-template-columns:minmax(360px, min(40%,460px)) minmax(0,1fr); gap:16px; align-items:start; }
+.payment-layout > :only-child, .payment-layout .pay-admin[hidden] + .account-history { grid-column:1/-1; }
+.payment-layout > *, .payment-layout .field, .payment-layout select { min-width:0; max-width:100%; }
+.payment-layout .card { padding:10px 14px; }
+.payment-layout .history-empty h3 { margin:4px 0; font-size:16px; }
+.payment-layout .pay-form .compact { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 10px; }
+.payment-layout .field { font-size:14px; gap:4px; }
+.payment-layout .pay-form .field :is(select,input,textarea) { width:100%; min-height:36px; padding:6px 8px; font-size:15px; }
+.payment-layout .pay-form .wide { grid-column:1/-1; }
+.payment-layout .pay-form .compact textarea { min-height:36px; }
+.payment-layout .pay-fill { align-self:end; padding-bottom:2px; }
+.payment-layout .pay-fill button { width:100%; white-space:normal; padding:4px 8px; line-height:1.2; }
+.payment-layout .pay-form .form-actions { margin:10px 0 0; justify-content:space-between; align-items:center; }
+.payment-layout .pay-form .check { margin:8px 0; }
+.payment-layout [data-season-history] { overflow-wrap:anywhere; }
+.payment-layout [data-season-history] .ledger, .payment-layout [data-season-history] tbody { display:block; }
+.payment-layout [data-season-history] thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+.payment-layout [data-season-history] tr {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 10px;
+  border-top:1px solid var(--line); padding:10px 0;
+}
+.payment-layout [data-season-history] td {
+  border:0; padding:0; min-width:0; align-self:center; white-space:normal; overflow-wrap:anywhere;
+}
+.payment-layout [data-season-history] td:first-child { grid-column:1/3; }
+.payment-layout [data-season-history] td.num { grid-column:3; grid-row:1; font-size:16px; font-weight:700; }
+.payment-layout [data-season-history] td:nth-child(5) { text-align:right; }
+.payment-layout [data-season-history] td:nth-child(6) { grid-column:1/-1; font-size:13px; color:var(--ink-soft); }
+.payment-layout [data-season-history] .row-actions { grid-column:1/-1; }
+.payment-layout [data-season-history] .btn { padding:5px 9px; }
+.payment-layout [data-season-history] .row-actions .btn-danger { margin-left:auto; }
+.payment-layout [data-season-history] summary { color:var(--ink); }
+.payment-layout [data-season-history] td summary { color:var(--link); }
+#pagos .admin-action, .audit-log { margin:0; padding:8px 0; border-top:1px solid var(--line); font-size:14px; }
+#pagos .admin-action[open] { padding-bottom:14px; }
+#pagos .account-history { overflow-wrap:anywhere; }
+#pagos .account-history > [data-season-history] { margin:0; }
+#pagos .account-history > [data-season-history] > summary { margin-bottom:6px; }
+#pagos .account-history td summary { padding:0; font-size:15px; }
+#pagos .account-history .badge { padding:3px 9px; font-size:13px; }
+#pagos .account-history .row-actions { margin:0; gap:6px; }
+#pagos .account-history .row-actions :is(form,a) { margin:0; }
+#pagos .current-confirmation { margin:8px 0; font-size:14px; font-weight:600; }
+.audit-log > summary { color:var(--ink-soft); cursor:pointer; }
+#pagos .admin-action > summary { padding:0; }
+#registrar-ficha { margin:8px 0 14px; }
+#registrar-ficha > summary { color:var(--link); font-weight:650; }
+[data-new-document] .form-grid.compact { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+[data-new-document] .field { min-width:0; display:block; }
+[data-new-document] .field :is(select,input,textarea) { display:block; margin-top:5px; max-width:100%; width:100%; }
+[data-new-document] .field.wide { grid-column:1/-1; }
+[data-new-document] .field.wide textarea { min-height:52px; }
+[data-new-document] [hidden] { display:none; }
+.doc-card { overflow-wrap:anywhere; min-width:0; }
+@media (max-width:1150px) {
+  .payment-layout { grid-template-columns:minmax(0,1fr); }
+  .payment-layout .pay-form { max-width:650px; }
+  [data-new-document] .form-grid.compact { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:660px) {
+  [data-new-document] .form-grid.compact, .payment-layout .pay-form .compact { grid-template-columns:minmax(0,1fr); }
+  .term-card .facts { grid-template-columns:auto 1fr; }
+  .term-card .facts dt { grid-row:auto; }
+}
+
+/* Revisión de importación */
+.review-live {display:flex; flex-wrap:wrap; gap:5px 20px; font-size:14px; margin:8px 0}
+.review-live b {font-variant-numeric:tabular-nums}
+.case-batch {margin:10px 0; padding:12px 16px}
+.case-batch label {display:block; padding:5px 0}
+.case-batch summary {cursor:pointer; font-weight:650}

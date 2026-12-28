@@ -489,11 +489,11 @@ def apply_adults(db, person, current, selected, decisions):
             raise ValueError("Confirmá el alcance del cambio en el tutor compartido.")
         if info["verify"] and decision.get("mode") != ("mismo" if gid else "nuevo"):
             raise ValueError(
-                "El adulto difiere o requiere verificación. Confirmá su identidad o dejalo pendiente."
+                "Revisá si es el mismo adulto. Confirmá su identidad o dejalo pendiente."
             )
         if gid and gid in changed.values():
             raise ValueError(
-                "Los dos responsables apuntan al mismo adulto. Elegí a quién corresponde cada uno."
+                "Elegiste al mismo adulto para los dos responsables. Elegí a quién corresponde cada uno."
             )
         combined = {**current, **fields}
         if len(combined.get(prefix + "name", "")) > 120:

@@ -23,10 +23,10 @@
       {% if not editing %}
       {% with step=1, edit_url=None %}{% include "kids/_steps.html" %}{% endwith %}
       {% endif %}
-      <p class="lede">El teléfono y el correo se cargan en la familia.</p>
+      <p class="lede">Cargá el teléfono y el correo en Familia.</p>
       {% if duplicates %}
       <div class="warn-box" role="status">
-        <p>Hay posibles duplicados. No se fusionan solos. Revisá el legajo o guardá igual si es otra persona.</p>
+        <p>Puede que este chico ya tenga legajo. Revisalo y elegí Guardar igual solo si es otro chico.</p>
         <ul>
           {% for item in duplicates %}
           <li><a href="{{ url_for('kids.detail', person_id=item.id) }}">{{ item.display_name }}</a> — {{ item.reason }}</li>
@@ -37,7 +37,7 @@
       {% endif %}
       {% if tutor_matches %}
       <div class="warn-box" role="status">
-        <p>Hay un tutor parecido. No se vincula solo. Podés guardarlo como otro adulto o cancelar y vincular el existente.</p>
+        <p>Encontramos un tutor con datos similares. Si es la misma persona, elegí el tutor ya registrado. Si es otra, guardala como un nuevo tutor.</p>
         <ul>
           {% for item in tutor_matches %}
           <li>{{ item.full_name }}{% if item.dni_label %} — DNI {{ item.dni_label }}{% elif item.phone %} — {{ item.phone }}{% endif %} — {{ item.reason }}
@@ -199,7 +199,7 @@
       <h3>Agregar tutor</h3>
       {% if tutor_matches %}
       <div class="warn-box" role="status">
-        <p>Ya hay un tutor parecido. Podés vincularlo abajo o crear uno nuevo igual.</p>
+        <p>Ya hay un tutor con datos similares. Elegilo abajo o creá otro si es una persona diferente.</p>
         <ul>
           {% for item in tutor_matches %}
           <li>{{ item.full_name }} — {{ item.reason }}</li>
@@ -218,7 +218,7 @@
         <div class="form-actions">
           <button class="btn btn-primary" type="submit">Agregar tutor</button>
           {% if tutor_matches %}
-          <button class="btn" name="confirmar_tutor" value="1" type="submit">Crear igual</button>
+          <button class="btn" name="confirmar_tutor" value="1" type="submit">Crear otro tutor</button>
           {% endif %}
         </div>
       </form>

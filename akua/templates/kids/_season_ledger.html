@@ -1,0 +1,121 @@
+{% if ledger.seasons|length > 1 %}
+<nav class="account-switch" aria-label="Temporadas de pagos">
+  {% for sid, entry in ledger.seasons.items() %}<a href="{{ url_for('kids.detail',person_id=kid.id,inscripcion=entry[1],**filters.query()) }}#pagos" {% if sid==ledger.id %}aria-current="true"{% endif %}>{{ entry[0] }}</a>{% endfor %}
+</nav>
+{% endif %}
+<article class="card season-ledger" data-season>
+  <header class="account-title">
+    {% if ledger.annual %}
+    <strong>Temporada completa: una sola cuenta</strong>
+    {% elif ledger.rows|length == 1 %}
+    <strong>{{ ledger.rows[0].period_label }} · {{ ledger.rows[0].shift_label }}</strong>
+    {% else %}
+    <strong>{{ ledger.name }} · {{ ledger.rows|length }} inscripciones</strong>
+    {% endif %}
+    {% if ledger.rows|length == 1 %}<span class="badge badge-{{ ledger.rows[0].status_code }}">{{ ledger.rows[0].status_label }}</span>{% endif %}
+    <a href="#inscripciones" class="price-link">Ver o editar el precio en Inscripciones</a>
+  </header>
+  {% if ledger.annual %}
+  <p class="covered-periods">{{ ledger.periods|map(attribute=0)|join(' · ') }}{% if ledger.owed==0 and not ledger.credit and ledger.periods|length==3 %} · <strong>Los tres meses están cubiertos</strong>{% endif %}</p>
+  {% endif %}
+  <dl class="season-totals">
+    <div><dt>Precio acordado</dt><dd>{{ ars(ledger.total) if ledger.total != none else 'Sin definir' }}</dd></div>
+    <div><dt>{{ 'Seña incluida' if ledger.included else 'Señas abonadas' }}</dt><dd>{{ ars(ledger.included or ledger.deposits) if ledger.included or ledger.deposits else ('Monto desconocido' if ledger.unknown or ledger.unpriced_deposit else 'Sin registrar') }}</dd></div>
+    <div><dt>{{ "Pagos con importe registrado" if ledger.unpriced else "Total abonado" }}</dt><dd>{{ 'Monto desconocido' if ledger.unpriced and not ledger.paid else ars(ledger.paid) }}</dd></div>
+    <div class="{{ 'paid' if ledger.owed==0 else 'due' if ledger.owed else '' }}"><dt>Resta pagar</dt><dd>{{ 'Sin deuda' if ledger.unpriced and ledger.owed==0 else ars(ledger.owed) if ledger.owed != none else 'Por determinar' }}</dd></div>
+  </dl>
+  {% if ledger.unpriced %}
+  <p class="admin-note"><strong>Total abonado · Monto desconocido.</strong> Solo se suma a la recaudación el dinero registrado.</p>
+  {% elif ledger.pending and not ledger.unknown and not ledger.deferred %}
+  <p class="warn-box">Pago por verificar. Revisá la referencia antes de cobrar.</p>
+  {% endif %}
+  {% if ledger.unknown %}
+  <div class="warn-box"><strong>Seña con monto desconocido · Pago por verificar</strong>
+    <p>{% if ledger.calculated!=none %}Con los pagos confirmados restarían {{ ars(ledger.calculated) }}. {% endif %}El saldo definitivo depende de la seña que figura como pagada.</p>
+    {% if review_url %}<a href="{{ review_url }}">Revisar pagos importados</a>{% endif %}
+  </div>
+  {% endif %}
+  {% if ledger.partial %}
+    {% set part=ledger.partial %}
+    <form class="partial-choice" method="post" action="{{ url_for('payments.season_operation',person_id=kid.id) }}">
+      {% include 'kids/_season_fields.html' %}
+      <input type="hidden" name="accion" value="parcial_excel">
+      <input type="hidden" name="origen" value="{{ part.note.id }}">
+      <strong>Propuesta del Excel · Precio {{ ars(part.price) }}</strong>
+      <p>Seña {{ ars(part.h.numeric_cents) }} {{ '(ya registrada)' if part.h.payment_id }} + segundo pago {{ ars(part.other.numeric_cents) }}. Total abonado {{ ars(part.paid) }} · Resta {{ ars(part.due) }}.</p>
+      <button class="btn btn-primary" name="confirmo" value="1">Confirmar dos pagos independientes · Registrar {{ ars(part.other.numeric_cents if part.h.payment_id else part.paid) }}</button>
+    </form>
+  {% endif %}
+  {% if ledger.included %}<p class="hint">El pago de temporada ya incluye la seña. Se registró una sola vez.</p>{% endif %}
+  {% if ledger.deferred %}
+  {% set pending=ledger.deferred %}
+  <form action="{{ url_for('payments.season_operation',person_id=kid.id) }}" method="post">
+    {% include 'kids/_season_fields.html' %}
+    <input type="hidden" name="accion" value="resolver">
+    <input type="hidden" name="origen" value="{{ pending.id }}">
+    <p><strong>El Excel indica un posible pago de {{ ars(pending.amount) }}.</strong> Verificá el ingreso antes de cobrar de nuevo.</p>
+    {% if pending.deposit %}
+    <div class="case-options">
+      <label><input type="radio" name="money" value="included" required> Seña de {{ ars(pending.deposit) }} incluida en {{ ars(pending.amount) }}</label>
+      <label><input type="radio" name="money" value="extra"> Adicional · Total recibido {{ ars(pending.amount + pending.deposit) }}</label>
+    </div>
+    <label class="check"><input type="checkbox" name="split" value="1"> Si está incluida, confirmo que la seña y el saldo se pagaron por separado (opcional)</label>
+    {% else %}<input type="hidden" name="money" value="full">{% endif %}
+    <button class="btn btn-primary" name="confirmo" value="1">Confirmar dinero recibido</button>
+  </form>
+  {% endif %}
+  {% if ledger.credit %}<p class="warn-box">Excedente de {{ ars(ledger.credit) }}. Revisá la cuenta de origen. No se compensó con otros períodos.</p>{% endif %}
+  {% if not ledger.annual and ledger.rows|length>1 %}
+  <div class="ledger-wrap"><table class="ledger">
+    <thead><tr><th>Período</th><th>Grupo y turno</th><th>Estado</th><th class="num">Precio</th><th class="num">Seña</th><th class="num">{{ 'Monto registrado' if ledger.unpriced else 'Abonado' }}</th><th class="num">Resta</th></tr></thead>
+    <tbody>{% for e in ledger.rows %}
+      <tr {% if e.id==cuenta_id and ledger.rows|length > 1 %}aria-current="true"{% endif %}><td><a href="{{ url_for('kids.detail', person_id=kid.id, inscripcion=e.id, **filters.query()) }}#pagos">{{ e.period_label }}</a></td>
+        <td>{{ e.group_label }} · {{ e.shift_label }}</td>
+        <td><span class="badge badge-{{ e.status_code }}">{{ e.status_label }}</span></td>
+        <td class="num">{{ e.agreed_label }}</td><td class="num">{{ '—' if e.id in ledger.unpriced and not ledger.advances[e.id] else ars(ledger.advances[e.id]) }}</td><td class="num">{{ e.paid_label }}</td><td class="num">{{ e.balance_label }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% elif ledger.annual %}
+  {% if ledger.periods|map(attribute=1)|sum %}<details class="case-source"><summary>Pagos correspondientes a cada mes</summary>
+    {% for period, paid in ledger.periods if paid %}<p>{{ period }} · {{ ars(paid) }}</p>{% endfor %}
+    <p>El saldo se calcula sobre el precio de la temporada completa.</p></details>{% endif %}
+  {% endif %}
+  {% if ledger.total==none and ledger.owed!=0 and not ledger.unpriced %}<p class="hint">Falta definir el precio para calcular cuánto resta pagar.</p>{% endif %}
+  {% if ledger.monthly and ledger.rows|length>1 and ledger.total == none and not ledger.unpriced %}
+  <details class="season-action">
+    <summary>Completar precios acordados</summary>
+    <form method="post" action="{{ url_for('payments.season_operation', person_id=kid.id) }}">
+      {% include 'kids/_season_fields.html' %}
+      <input type="hidden" name="accion" value="precios">
+      <p>Indicá el precio completo de cada mes, sin restarle la seña. Dejá vacío lo que todavía no se acordó.</p>
+      <div class="season-inputs">
+        {% for e in ledger.rows if e.balance_cents == none %}
+        <label class="field">{{ e.period_label }} ($, opcional)<input name="precio-{{ e.id }}" inputmode="decimal"></label>
+        {% endfor %}
+      </div>
+      <button class="btn btn-primary" name="confirmo" value="1">Guardar precios</button>
+    </form>
+  </details>
+  {% endif %}
+  {% if ledger.can_charge and ledger.rows|length > 1 %}
+  <details class="season-action">
+    <summary>Cobrar saldos por mes</summary>
+    <form method="post" action="{{ url_for('payments.season_operation', person_id=kid.id) }}" data-sum>
+      {% include 'kids/_season_fields.html' %}
+      <input type="hidden" name="accion" value="cobrar">
+      <input type="hidden" name="operacion" value="{{ ledger.operation }}">
+      <p>Elegí los meses que querés cobrar. Cada seña ya está descontada.</p>
+      <div class="season-picks">{% for e in ledger.rows %}
+        <label class="check"><input type="checkbox" name="mes" value="{{ e.id }}" data-cents="{{ e.balance_cents or 0 }}" {% if not e.balance_cents or e.balance_cents < 0 or e.id in ledger.blocked %}disabled{% endif %}> {{ e.period_label }} · {{ e.balance_label }}</label>
+      {% endfor %}</div>
+      <div class="season-inputs">
+        <label class="field">Fecha del cobro *<input type="date" name="fecha" required></label>
+        <label class="field">Medio de pago *<select name="medio" required><option value="">Elegir</option><option value="efectivo">Efectivo</option><option value="mercado_pago">Mercado Pago</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" name="recibos" value="1"> Emitir un recibo por mes</label>
+      <label class="check"><input type="checkbox" name="confirmo" value="1" required> Confirmo que recibí el total seleccionado.</label>
+      <div class="form-actions"><strong>Total a cobrar <output aria-live="polite"></output></strong><button class="btn btn-primary" disabled>Registrar cobro de saldos</button></div>
+    </form>
+  </details>
+  {% endif %}
+</article>

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Señas importadas · AKUA{% endblock %}
+{% block workspace %}
+<header class="topbar"><a class="back" href="{{ back }}">Volver sin confirmar</a></header>
+<div class="sheet"><div class="sheet-inner">
+  <section class="card page-card">
+    <h1>Señas importadas</h1>
+    {% if error %}<p class="warn-box" role="alert">No se registró ningún cobro. {{ error }}</p>{% endif %}
+    <p>La columna INSCRIPCIÓN corresponde a la seña del mes. Cada seña se descuenta una sola vez del precio acordado.</p>
+    <p class="hint">Los importes dudosos, las coincidencias y las demás columnas se revisan por separado en Revisar pagos importados.</p>
+    {% if proposals %}
+    <form method="post" data-sum>
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <div class="ledger-wrap deposit-list"><table class="ledger">
+        <thead><tr><th><label class="check"><input type="checkbox" data-all checked> Todas</label></th><th>Chico</th><th>Período</th><th>Origen</th><th class="num">Seña</th></tr></thead>
+        <tbody>{% for i in proposals %}
+          <tr><td><input type="checkbox" name="origen" value="{{ i.cell.id }}" checked data-cents="{{ i.cell.numeric_cents }}" aria-label="Seña de {{ person_label(i.person.last_name, i.person.first_name) }} · {{ periods[i.row.period_code] }}">
+              <input type="hidden" name="estado-{{ i.cell.id }}" value="{{ i.stamp }}"></td>
+            <td>{{ person_label(i.person.last_name, i.person.first_name) }} · #{{ i.person.id }}</td>
+            <td>{{ periods[i.row.period_code] }}</td><td>{{ i.cell.sheet_name }} · {{ i.cell.column_letter }}{{ i.cell.excel_row }}</td>
+            <td class="num">{{ ars(i.cell.numeric_cents) }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      <p>Completá estos datos solo si se conocen y son comunes a toda la selección. Si quedan vacíos, se guardan como «Sin informar».</p>
+      <div class="season-inputs">
+        <label class="field">Fecha del pago (opcional)<input name="paid_on" type="date"></label>
+        <label class="field">Medio de pago (opcional)<select name="method"><option value="">Sin informar</option>{% for key,title in methods %}<option value="{{ key }}">{{ title }}</option>{% endfor %}</select></label>
+      </div>
+      <label class="check"><input type="checkbox" name="confirmo" value="1" required> Verifiqué los orígenes y confirmo que se recibió el dinero seleccionado.</label>
+      <div class="form-actions"><strong><span data-count></span> · Total <output aria-live="polite"></output></strong>
+        <button class="btn btn-primary" disabled>Confirmar señas importadas</button></div>
+    </form>
+    {% else %}<p class="note">No hay señas compatibles pendientes. En Revisar pagos importados podés consultar los pagos y las diferencias.</p>{% endif %}
+  </section>
+</div></div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/season.js', v=app_version) }}" defer></script>{% endblock %}

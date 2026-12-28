@@ -11,8 +11,10 @@ SHIFT_OPTIONS: tuple[tuple[str, str], ...] = (
 STATUS_OPTIONS: tuple[tuple[str, str], ...] = (
     ("sin_pagar", "Sin pagar"),
     ("senado", "Señado"),
-    ("parcial", "Parcial"),
+    ("parcial", "Pago parcial"),
     ("pagado", "Pagado"),
+    ("pagado_historico", "Pagado · Monto desconocido"),
+    ("senado_historico", "Señado · Monto desconocido"),
     ("pendiente_revision", "Pendiente de revisión"),
     ("sin_inscripcion", "Sin inscripción"),
 )
@@ -49,7 +51,7 @@ CONCEPT_LABELS = {
     "sena": "Seña",
     "parcial": "Pago parcial",
     "cuota": "Cuota",
-    "saldo": "Cancelación de saldo",
+    "saldo": "Pago del saldo",
     "otro": "Otro",
 }
 
@@ -88,6 +90,15 @@ RECORD_LABELS = {
 }
 
 AVISOS = {
+    "historico":"Se confirmó el pago con monto desconocido. La recaudación no cambió.",
+    "revertida":"Se deshizo la confirmación. Se conservaron los pagos registrados.",
+    "conciliada":"El monto del pago anterior quedó registrado. Podés verlo en el historial.",
+    "parcial_excel": "Precio y pagos del mes confirmados desde el Excel.",
+    "precios": "Se guardaron los precios acordados y se actualizaron los saldos.",
+    "consolidada": "Temporada confirmada. Conservamos los pagos y recibos de cada mes.",
+    "pago_temporada": "Pago de temporada confirmado. Revisá el total y los pagos en el historial.",
+    "saldos": "Cobro registrado. Podés ver el pago de cada mes en el historial.",
+    "senas_confirmadas": "Señas confirmadas. Ya se descontaron de los saldos definidos.",
     "guardado": "Guardamos el chico.",
     "actualizado": "Actualizamos los datos.",
     "baja": "El chico quedó dado de baja. El historial se conserva.",
@@ -101,17 +112,17 @@ AVISOS = {
     "desvinculado": "Desvinculamos el tutor. Los datos del adulto se conservan.",
     "pago": "Registramos el pago.",
     "pago_recibo": "Registramos el pago. El recibo quedó en el historial.",
-    "anulado": "Anulamos el movimiento. Dejó de sumar al saldo y el original queda en el historial.",
-    "ya_anulado": "Ese movimiento ya estaba anulado.",
+    "anulado": "Anulamos el pago y actualizamos el saldo. El pago queda en el historial.",
+    "ya_anulado": "Ese pago ya estaba anulado.",
     "duplicado": "Ese pago ya estaba registrado.",
-    "recibo_sin_historia": "Este pago no tiene la instantánea del momento del cobro. No emitimos un recibo con los datos de ahora. Quedó para revisión administrativa.",
+    "recibo_sin_historia": "Faltan los datos originales del cobro. Para evitar un recibo incorrecto, el pago quedó para revisar y no se emitió el recibo.",
     "cuenta_ocupada": "Otra ventana está guardando esta cuenta. Esperá un momento y volvé a intentar.",
     "recepcion": "Confirmamos la recepción del documento firmado. Eso no certifica el control médico.",
     "documento_sin_recepcion": "Guardamos el archivo. La ficha no quedó como recibida: falta la confirmación.",
     "ficha": "Guardamos la ficha médica.",
-    "documento": "Incorporamos el documento.",
+    "documento": "Registramos el documento.",
     "documento_reemplazado": "Reemplazamos el documento. El anterior queda en el historial.",
-    "documento_retirado": "Retiramos el documento. El archivo queda en el historial.",
+    "documento_retirado": "Retiramos el documento. Queda guardado en el historial.",
 }
 
 FICHA_FILTER_OPTIONS: tuple[tuple[str, str], ...] = (

@@ -89,7 +89,7 @@ def _rows(document: dict) -> list[tuple[str, str]]:
     dni = document.get("dni_label") or ""
     rows = [
         ("Fecha de emisión", _show_date(document.get("issued_on"))),
-        ("Fecha del pago", _show_date(document.get("paid_on"))),
+        ("Fecha del pago", _show_date(document.get("paid_on")) or "Sin informar"),
         ("Chico", document.get("child_name") or ""),
         ("DNI", dni or "Sin DNI"),
         ("Legajo", str(document.get("legajo") or "")),

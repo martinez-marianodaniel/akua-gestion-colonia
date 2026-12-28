@@ -9,7 +9,7 @@
 <a class="btn btn-small" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=health.values.support_document_id) }}" target="_blank" rel="noopener">Ver documento asociado</a>{% endif %}
 </div>
 {% endif %}
-<details class="quiet-action reception" id="registrar-ficha" {% if document_error %}open{% endif %}>
+<details class="quiet-action reception" id="registrar-ficha" {% if document_error or request.args.get('recepcion')=='1' %}open{% endif %}>
 <summary>{{ 'Actualizar recepción' if received else 'Registrar ficha firmada' }}</summary>
 <form class="card" method="post" action="{{ url_for('clinic.confirm_health_reception', person_id=kid.id) }}" enctype="multipart/form-data">
   {% include "kids/_hidden_filters.html" %}
@@ -18,7 +18,7 @@
   <input type="hidden" name="kind" value="ficha_firmada">
   <fieldset class="choice-set" data-archivo>
     <legend>¿Cómo se recibió la ficha?</legend>
-    {% for code,title in [('papel','Original firmado en papel'),('digital','Copia digital firmada'),('existente','Documento ya incorporado en AKUA')] %}
+    {% for code,title in [('papel','Original firmado en papel'),('digital','Copia digital firmada'),('existente','Documento ya guardado en AKUA')] %}
     <label class="check"><input type="radio" name="modo" value="{{ code }}" {% if request.form.get('modo','papel')==code %}checked{% endif %}> {{ title }}</label>
     {% endfor %}
   </fieldset>
@@ -59,7 +59,7 @@
     <p class="note">No hay una ficha firmada vigente de esta temporada para seleccionar.</p>
     {% endif %}
   </div>
-  <label class="field"><span class="field-line">Adulto firmante <span class="opt">(si se conoce)</span></span>
+  <label class="field"><span class="field-line">Adulto que firmó <span class="opt">(si se conoce)</span></span>
     <select name="signer_id">
       <option value="">Sin informar o sin cambiar</option>
       {% for adult in kid.guardians %}
@@ -67,10 +67,10 @@
       {% endfor %}
     </select>
   </label>
-  <p class="quiet">Esta constancia administrativa no acredita la autenticidad de la firma ni certifica aptitud médica.</p>
+  <p class="quiet">Registrar la recepción no garantiza que la firma sea auténtica ni certifica la aptitud médica.</p>
   <label class="check"><input type="checkbox" name="confirmo_recepcion" value="1" required> Verifiqué que corresponde a {{ kid.display_name }}, a {{ health.season_name }} y que tiene la firma requerida.</label>
   <div class="form-actions">
     <button class="btn btn-primary" name="accion" value="confirmar">Confirmar recepción</button>
-    <button class="btn" name="accion" value="guardar" formnovalidate>Incorporar archivo sin confirmar recepción</button>
+    <button class="btn" name="accion" value="guardar" formnovalidate>Adjuntar archivo sin confirmar la recepción</button>
   </div>
 </form></details>

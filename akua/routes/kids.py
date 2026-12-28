@@ -44,6 +44,7 @@ def present_legajo(
     posted_health=None,
     document_error: str = "",
     photo_error: str = "",
+    season_error: str = "",
 ):
     from akua.routes.responses import family
     from akua.services.documents import list_documents
@@ -57,6 +58,11 @@ def present_legajo(
     chosen = chosen_enrollment_id(
         kid, cuenta_id if cuenta_id is not None else request.args.get("inscripcion")
     )
+    if cuenta_id is None and not request.args.get("inscripcion"):
+        # El legajo puede incluir cuentas activas de otra temporada.
+        ids = {e.id for e in db_session.get(Person, person_id).enrollments
+               if e.status == "activa" and e.season.is_current}
+        chosen = next((e.id for e in kid.enrollments if e.id in ids), chosen)
     if payment_form is None:
         payment_form = blank_payment_form(chosen)
     health = load_health_page(
@@ -67,19 +73,29 @@ def present_legajo(
     )
     documents = list_documents(db_session, person_id)
     health.editing = bool(health_errors or posted_health is not None or request.args.get("editar") == "1")
-    from akua.services.import_finance import review_items
+    from akua.services.import_finance import review_items, FIELDS, STATES
+    from akua.services.intake import GROUP_LABELS, PERIOD_LABELS
 
-    pending = any(i["status"] != "revisado" for i in review_items(db_session, person_id))
+    from akua.services.season_accounts import summary
+    from akua.services.format import format_ars
+    items = review_items(db_session, person_id, include_unconfirmed=True)
+    ledger = summary(db_session, kid, chosen, items)
+    pending = [i for i in items if i["status"] != "revisado" and
+               (not ledger or not i["account"] or i["account"].season_id == ledger["id"])]
     previous = {"volver_" + key: val for key, val in filters.query(inscripcion=chosen).items()}
     return render_template(
         "kids/detail.html",
         group_warnings=list(group_alerts(person_id)),
         today=date.today().isoformat(),
         review_url=url_for("transfer.finance", chico=person_id, **previous) if pending else None,
+        season_error=season_error, ledger=ledger, ars=format_ars,
+        imported_money=pending, finance_fields=FIELDS, finance_states=STATES,
+        finance_groups=GROUP_LABELS, finance_periods=PERIOD_LABELS,
+        finance_return=previous,
         family=family(person_id, health.season_id) if health.ready else None,
         initial_tab=(
             "pagos"
-            if payment_errors or void_form
+            if payment_errors or void_form or season_error
             else "ficha"
             if health.editing or request.endpoint == "clinic.confirm_health_reception"
             else "documentos"

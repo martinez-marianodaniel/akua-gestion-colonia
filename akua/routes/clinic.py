@@ -12,6 +12,7 @@ from akua.routes.kids import present_legajo
 from akua.services.documents import (
     DocumentError,
     add_document,
+    attach_copy,
     discard_file,
     list_documents,
     open_document,
@@ -117,6 +118,23 @@ def upload_document(person_id: int):
     if message:
         db_session.rollback()
         discard_file(path)
+        return present_legajo(person_id, document_error=message), 400
+    try:
+        db_session.commit()
+    except Exception:
+        db_session.rollback()
+        discard_file(path)
+        raise
+    return redirect(_back(person_id, "documento"))
+
+
+@bp.post("/chicos/<int:person_id>/documentos/<int:document_id>/copia")
+def add_copy(person_id, document_id):
+    _person_or_404(person_id)
+    message, path = attach_copy(db_session, current_app.config["SETTINGS"].data_dir,
+                                person_id, document_id, request.files.get("archivo"))
+    if message:
+        db_session.rollback()
         return present_legajo(person_id, document_error=message), 400
     try:
         db_session.commit()

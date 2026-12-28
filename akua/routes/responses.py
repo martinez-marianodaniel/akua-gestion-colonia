@@ -104,7 +104,7 @@ def run_job(app, operation, cfg, provider, raw, owner):
         state.update(message=str(exc), error=True)
     except (KeyError, TypeError, ValueError):
         state.update(
-            message="Revisá el JSON de escritorio, los permisos, los títulos y las respuestas del modelo. No se importó el lote.",
+            message="No se importaron las respuestas. Revisá el archivo .json de conexión, los permisos y que los títulos y respuestas coincidan con el modelo.",
             error=True,
         )
     except Exception:
@@ -135,7 +135,7 @@ def synchronize():
     raw = None
     if action == "conectar":
         if not request.form.get("aprobado") or "archivo" not in request.files:
-            return jsonify(error="Falta el JSON de escritorio o la aprobación."), 400
+            return jsonify(error="Verificá que hayas elegido el archivo .json de conexión y marcado la autorización."), 400
         raw = request.files["archivo"].read(65537)
         if len(raw) > 65536:
             return jsonify(error="Revisá el archivo de configuración."), 400
@@ -472,7 +472,7 @@ def review(rid):
     if row.person_id:
         if warning or (person and row.person_id != person.id):
             person = None
-            warning = "Cambió la identidad de la respuesta parcial. Revisá el legajo original."
+            warning = "Los datos personales cambiaron desde la última revisión. Revisá el legajo original."
         else:
             person = db.get(Person, row.person_id)
             if person and person.dni and data.get("dni") and data["dni"] != person.dni:

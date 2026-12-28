@@ -12,7 +12,7 @@
       <input type="hidden" name="buscar" value="{{ filters.buscar }}">
       <label class="sr-only" for="q">{% if filters.buscar == 'tutores' %}Buscar tutor por nombre, DNI, teléfono o correo{% elif filters.buscar == 'todos' %}Buscar chico o tutor{% else %}Buscar chico por nombre, apellido, DNI o legajo{% endif %}</label>
       <input id="q" name="q" type="search" value="{{ filters.q }}" placeholder="{% if filters.buscar == 'tutores' %}Nombre, DNI, teléfono o correo del tutor{% elif filters.buscar == 'todos' %}Chico o tutor{% else %}Nombre, apellido, DNI o legajo{% endif %}" autocomplete="off" enterkeyhint="search" aria-describedby="buscar-ayuda">
-      <p id="buscar-ayuda" class="sr-only">{% if filters.buscar == 'tutores' %}Busca tutores y muestra los legajos vinculados.{% elif filters.buscar == 'todos' %}Busca en el chico y en los tutores. El chico aparece antes que una coincidencia solo del tutor.{% else %}Busca por nombre, apellido, DNI o número de legajo.{% endif %} La tecla barra enfoca este campo.</p>
+      <p id="buscar-ayuda" class="sr-only">{% if filters.buscar == 'tutores' %}Busca tutores y muestra los legajos vinculados.{% elif filters.buscar == 'todos' %}Busca en chicos y tutores. Primero muestra los resultados que coinciden con los datos del chico.{% else %}Busca por nombre, apellido, DNI o número de legajo.{% endif %} Presioná / para buscar.</p>
       <button class="btn btn-primary" type="submit">Buscar</button>
     </div>
     <div class="top-actions">
@@ -56,7 +56,7 @@
           </select>
         </label>
         <label class="field">Ficha médica
-          <select name="ficha" data-auto>
+          <select name="ficha" data-auto class="status-select badge-{{ filters.ficha }}">
             <option value="">Todas</option>
             {% for code, label in roster.ficha_options %}
             <option value="{{ code }}" {% if filters.ficha == code %}selected{% endif %}>{{ label }}</option>
@@ -64,7 +64,7 @@
           </select>
         </label>
         <label class="field">Estado
-          <select name="estado" data-auto>
+          <select name="estado" data-auto class="status-select badge-{{ filters.estado }}">
             <option value="">Todos</option>
             {% for code, label in roster.status_options %}
             <option value="{{ code }}" {% if filters.estado == code %}selected{% endif %}>{{ label }}</option>
@@ -137,7 +137,7 @@
               {% for badge in row.payment_badges %}
               <span class="badge badge-{{ badge.code }}">{{ badge.label }}</span>
               {% endfor %}
-              <span class="badge badge-{{ row.medical_badge.code }}">{{ 'Ficha recibida' if row.medical_badge.code=='recibida' else 'Firma pendiente' }}</span>
+              <span class="badge badge-{{ 'recibida' if row.medical_badge.code=='recibida' else 'no_entregada' }}">{{ 'Ficha recibida' if row.medical_badge.code=='recibida' else 'Firma pendiente' }}</span>
             </span>
           </a>
         </article>

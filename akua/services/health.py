@@ -538,9 +538,9 @@ def confirm_reception(session: Session, person_id: int, form, upload, data_dir) 
             or action not in ("guardar","confirmar") or form.get("kind")!="ficha_firmada"):
             return "Revisá la temporada y el tipo de recepción.",None
         if mode=="existente" and (has_file or action!="confirmar"):
-            return "Elegí una ficha previamente incorporada.",None
+            return "Elegí una ficha que ya esté guardada.",None
         if not has_file and (mode=="digital" or action=="guardar"):
-            return "Elegí la copia firmada para incorporar.",None
+            return "Elegí la copia firmada que querés adjuntar.",None
         form=dict(form)
         origin="existente" if mode=="existente" else "nuevo"
         form["reception_kind"]=("papel_y_copia" if has_file else "papel") if mode=="papel" else "copia_digital"

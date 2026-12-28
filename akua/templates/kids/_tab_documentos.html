@@ -1,29 +1,61 @@
 <section aria-labelledby="documentos-titulo">
   <h2 class="section-title" id="documentos-titulo">Documentación</h2>
-  <p class="lede">La copia queda en la carpeta privada del programa. Se puede ver, guardar e imprimir sin internet.</p>
+  {% set reception_url=url_for('kids.detail',person_id=kid.id,recepcion=1,**filters.query()) ~ '#ficha' %}
+  {% set medical_paper=health.ready and health.values.delivery_status=='recibida' and health.values.reception_kind=='papel' %}
+  {% set post=request.form if document_error and request.endpoint=='clinic.upload_document' else {} %}
+  {% set medium=post.get('medium','digital') %}
+  {% if medical_paper %}
+  <article class="card doc-card"><h3>Ficha médica firmada · Original en papel</h3>
+    <p><span class="badge badge-recibida">Documento firmado recibido</span> {{ health.values.recorded_label }} · {{ health.season_name }}</p>
+    <a href="{{ reception_url }}">Agregar copia o actualizar recepción en Ficha médica</a>
+  </article>
+  {% endif %}
   {% if document_error %}<p class="warn-box" role="alert">{{ document_error }}</p>{% endif %}
-  <form class="card" method="post" action="{{ url_for('clinic.upload_document', person_id=kid.id) }}" enctype="multipart/form-data">
+  <form class="card" data-new-document method="post" action="{{ url_for('clinic.upload_document', person_id=kid.id) }}" enctype="multipart/form-data">
     {% include "kids/_hidden_filters.html" %}
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
-    <h3>Incorporar un documento</h3>
+    <h3>Registrar documento</h3>
     <div class="form-grid compact">
       <label class="field"><span class="field-line">Tipo <abbr class="req" title="Obligatorio">*</abbr></span>
         <select name="kind" required>
           <option value="">Elegir</option>
-          <option value="ficha_firmada">Ficha médica firmada</option>
-          <option value="certificado">Certificado médico</option>
-          <option value="autorizacion">Autorización</option>
-          <option value="otro">Otro documento</option>
+          {% for value,title in [('ficha_firmada','Ficha médica firmada'),('certificado','Certificado médico'),('autorizacion','Autorización'),('otro','Otro documento')] %}
+          <option value="{{ value }}" {% if post.get('kind')==value %}selected{% endif %}>{{ title }}</option>
+          {% endfor %}
         </select>
       </label>
-      <label class="field"><span class="field-line">Descripción <span class="opt">(opcional)</span></span>
-        <input name="description" maxlength="200">
+      <label class="field" data-general>¿Cómo se recibió? *
+        <select name="medium" required>
+          {% for value,title in [('digital','Archivo digital'),('papel','Documento físico'),('ambos','Documento físico con copia digital')] %}
+          <option value="{{ value }}" {% if medium==value %}selected{% endif %}>{{ title }}</option>
+          {% endfor %}
+        </select>
       </label>
-      <label class="field wide"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span>
-        <textarea name="notes" maxlength="500" rows="2"></textarea>
+      <label class="field" data-general>Fecha de recepción <span data-date-required>*</span>
+        <input type="date" name="received_on" max="{{ today }}" value="{{ post.get('received_on','') }}">
+      </label>
+      <label class="field" data-general>Descripción (opcional)
+        <input name="description" maxlength="200" value="{{ post.get('description','') }}">
+      </label>
+      <label class="field" data-general>Adulto que firmó (si se conoce)
+        <input name="signer" maxlength="120" value="{{ post.get('signer','') }}">
+      </label>
+      <label class="field" data-general>Estado de la firma
+        <select name="signature">
+          {% for value,title in [('sin_informar','Sin informar o no corresponde'),('pendiente','Firma pendiente'),('verificada','Verifiqué la firma requerida')] %}
+          <option value="{{ value }}" {% if post.get('signature')==value %}selected{% endif %}>{{ title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field wide" data-general>Observaciones (opcional)
+        <textarea name="notes" maxlength="500" rows="2">{{ post.get('notes','') }}</textarea>
       </label>
     </div>
-    <div class="drop-zone doc-pick" data-doc-drop>
+    <div data-medical-route hidden>
+      <p>Verificá la temporada, el chico y la firma en la ficha médica. Si ya adjuntaste la copia, elegila de la lista.</p>
+      <a class="btn btn-primary" href="{{ reception_url }}">Registrar ficha firmada en Ficha médica</a>
+    </div>
+    <div class="drop-zone    <div class="drop-zone doc-pick" data-doc-drop>
       <p class="doc-client-error field-error" data-doc-error role="alert" hidden></p>
       <p class="doc-chosen" data-doc-name>Ningún archivo elegido</p>
       <p class="quiet" data-doc-meta hidden></p>
@@ -36,37 +68,11 @@
         <button class="btn btn-small" type="button" data-doc-discard hidden>Descartar</button>
       </div>
     </div>
-    <div class="form-actions">
-      <button class="btn btn-primary" type="submit">Incorporar</button>
+    <div class="form-actions" data-general>
+      <button class="btn btn-primary" type="submit">Guardar documento</button>
     </div>
   </form>
-  {% set vigentes = documents|selectattr('current')|list %}
-  {% set anteriores = documents|rejectattr('current')|list %}
-  <div class="doc-list">
-    {% if vigentes %}
-    {% for doc in vigentes %}
-    <article class="card doc-card">
-      <header class="enroll-head">
-        <h3>{{ doc.kind_label }}</h3>
-        <span class="badge badge-confirmado">{{ doc.status_label }}</span>
-      </header>
-      <p>{{ doc.label }}{% if doc.season_label %} · {{ doc.season_label }}{% endif %}{% if doc.added_label %} · {{ doc.added_label }}{% endif %}</p>
-      {% if doc.description %}<p>{{ doc.description }}</p>{% endif %}
-      {% if doc.notes %}<p class="quiet">{{ doc.notes }}</p>{% endif %}
-      <div class="doc-actions">
-        <a class="btn btn-small icon-btn" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=doc.id) }}" target="_blank" rel="noopener">{% include "kids/_icon_ver.html" %} Ver</a>
-        <a class="btn btn-small icon-btn" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=doc.id) }}" target="_blank" rel="noopener">{% include "kids/_icon_imprimir.html" %} Imprimir</a>
-        <a class="btn btn-small icon-btn" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=doc.id, descarga=1) }}">{% include "kids/_icon_guardar.html" %} Guardar</a>
-      </div>
-      <div class="doc-actions">
-        <details class="doc-action">
-          <summary class="btn btn-small">Reemplazar</summary>
-          <form method="post" action="{{ url_for('clinic.replace_saved_document', person_id=kid.id, document_id=doc.id) }}" enctype="multipart/form-data">
-            {% include "kids/_hidden_filters.html" %}
-            <input type="hidden" name="csrf" value="{{ csrf_token }}">
-            <input type="hidden" name="kind" value="{{ doc.kind }}">
-            <input type="hidden" name="season_id" value="{{ doc.season_id }}">
-            {% if doc.supports_reception %}<p class="note">Este archivo respalda la recepción. El reemplazo no queda verificado solo.</p>{% endif %}
+  {% macro document_picker() %}
             <div class="drop-zone doc-pick" data-doc-drop>
               <p class="doc-client-error field-error" data-doc-error role="alert" hidden></p>
               <p class="doc-chosen" data-doc-name>Ningún archivo elegido</p>
@@ -77,6 +83,54 @@
               </label>
               <button class="btn btn-small" type="button" data-doc-discard hidden>Descartar</button>
             </div>
+  {% endmacro %}
+  {% macro info(doc) %}
+  {% if doc.kind=='ficha_firmada' and doc.supports_reception %}
+    <p><span class="badge badge-recibida">Documento firmado recibido</span> {{ health.values.reception_kind_label if doc.season_id==health.season_id else 'Copia digital adjunta' }}</p>
+  {% else %}
+    <p><strong>{{ 'Documento físico con copia digital' if doc.physical and doc.media_type else 'Documento físico' if doc.physical else 'Archivo digital' }}</strong>
+    {% if doc.received %} · Recibido el {{ doc.received }}{% endif %}
+    {% if doc.signer %} · Firmante {{ doc.signer }}{% endif %}
+    {% if doc.signature=='verificada' %}<span class="badge badge-recibida">Firma verificada</span>
+    {% elif doc.signature=='pendiente' %}<span class="badge badge-no_entregada">Firma pendiente</span>{% endif %}</p>
+    {% if doc.kind=='ficha_firmada' and doc.current and doc.season_id==health.season_id %}
+      <a href="{{ reception_url }}">Verificar recepción en Ficha médica</a>
+    {% endif %}
+  {% endif %}
+  {% if doc.attached and doc.physical %}<p class="quiet">Copia adjunta desde el {{ doc.attached }}</p>{% endif %}
+  {% endmacro %}
+  {% set vigentes = documents|selectattr('current')|list %}
+  {% set anteriores = documents|rejectattr('current')|list %}
+  <div class="doc-list">
+    {% if vigentes %}
+    {% for doc in vigentes %}
+    <article class="card doc-card">
+      <header class="enroll-head">
+        <h3>{{ doc.kind_label }}</h3>
+        <span class="badge badge-incompleto">{{ doc.status_label }}</span>
+      </header>
+      {{ info(doc) }}
+      <p class="quiet">{{ doc.season_label }}{% if doc.label %} · {{ doc.label }}{% endif %}{% if doc.added_label %} · Alta {{ doc.added_label }}{% endif %}</p>
+      {% if doc.description %}<p>{{ doc.description }}</p>{% endif %}
+      {% if doc.notes %}<p class="quiet">{{ doc.notes }}</p>{% endif %}
+      {% if doc.media_type %}
+      <div class="doc-actions">
+        <a class="btn btn-small icon-btn" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=doc.id) }}" target="_blank" rel="noopener">{% include "kids/_icon_ver.html" %} Ver</a>
+        <a class="btn btn-small icon-btn" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=doc.id) }}" target="_blank" rel="noopener">{% include "kids/_icon_imprimir.html" %} Imprimir</a>
+        <a class="btn btn-small icon-btn" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=doc.id, descarga=1) }}">{% include "kids/_icon_guardar.html" %} Guardar</a>
+      </div>
+      {% endif %}
+      <div class="doc-actions">
+        {% if doc.media_type %}
+        <details class="doc-action">
+          <summary class="btn btn-small">Reemplazar</summary>
+          <form method="post" action="{{ url_for('clinic.replace_saved_document', person_id=kid.id, document_id=doc.id) }}" enctype="multipart/form-data">
+            {% include "kids/_hidden_filters.html" %}
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="kind" value="{{ doc.kind }}">
+            <input type="hidden" name="season_id" value="{{ doc.season_id }}">
+            {% if doc.supports_reception %}<p class="note">Este archivo corresponde a una ficha recibida. Si lo reemplazás, tenés que verificar el nuevo.</p>{% endif %}
+            {{ document_picker() }}
             <label class="field"><span class="field-line">Motivo <span class="opt">(opcional)</span></span>
               <textarea name="withdraw_reason" maxlength="500" rows="2"></textarea>
             </label>
@@ -84,6 +138,17 @@
             <button class="btn btn-small" type="submit">Reemplazar documento</button>
           </form>
         </details>
+        {% else %}
+        <details class="doc-action">
+          <summary class="btn btn-small">Agregar copia digital</summary>
+          <form method="post" enctype="multipart/form-data" action="{{ url_for('clinic.add_copy',person_id=kid.id,document_id=doc.id) }}">
+            {% include "kids/_hidden_filters.html" %}
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            {{ document_picker() }}
+            <button class="btn btn-primary">Guardar copia</button>
+          </form>
+        </details>
+        {% endif %}
         <details class="doc-action">
           <summary class="btn btn-small btn-danger">Retirar documento</summary>
           <form method="post" action="{{ url_for('clinic.withdraw_saved_document', person_id=kid.id, document_id=doc.id) }}">
@@ -92,7 +157,7 @@
             {% if doc.supports_reception %}
             <p class="note">Este archivo respalda la recepción. Si es solo la copia digital, la ficha deja de figurar como recibida. Si también hay un original en papel verificado, la recepción se mantiene.</p>
             {% else %}
-            <p class="note">El archivo no se borra: queda en el historial.</p>
+            <p class="note">El registro y sus archivos se conservan en el historial.</p>
             {% endif %}
             <label class="field"><span class="field-line">Motivo <abbr class="req" title="Obligatorio">*</abbr></span>
               <textarea name="withdraw_reason" maxlength="500" rows="2" required></textarea>
@@ -105,7 +170,7 @@
     </article>
     {% endfor %}
     {% else %}
-    <p class="quiet">Todavía no hay documentos vigentes.</p>
+    {% if not medical_paper %}<p class="quiet">Todavía no hay documentos vigentes.</p>{% endif %}
     {% endif %}
   </div>
   {% if anteriores %}
@@ -117,12 +182,16 @@
         <h3>{{ doc.kind_label }}</h3>
         <span class="badge badge-anulado">{{ doc.status_label }}</span>
       </header>
-      <p>{{ doc.label }}{% if doc.season_label %} · {{ doc.season_label }}{% endif %}{% if doc.added_label %} · {{ doc.added_label }}{% endif %}</p>
+      {{ info(doc) }}
+      <p class="quiet">{{ doc.season_label }}{% if doc.label %} · {{ doc.label }}{% endif %}{% if doc.added_label %} · Alta {{ doc.added_label }}{% endif %}</p>
       {% if doc.notes %}<p class="quiet">{{ doc.notes }}</p>{% endif %}
+      {% if doc.media_type %}
       <div class="doc-actions">
         <a class="btn btn-small icon-btn" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=doc.id) }}" target="_blank" rel="noopener">{% include "kids/_icon_ver.html" %} Ver</a>
         <a class="btn btn-small icon-btn" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=doc.id, descarga=1) }}">{% include "kids/_icon_guardar.html" %} Guardar</a>
       </div>
+      {% endif %}
+      {% if doc.withdraw_reason %}<p>Motivo · {{ doc.withdraw_reason }}</p>{% endif %}
     </article>
     {% endfor %}
   </div>
