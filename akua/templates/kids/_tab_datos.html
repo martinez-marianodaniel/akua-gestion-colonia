@@ -1,26 +1,19 @@
 <div class="cards-2">
   <section class="card" aria-labelledby="datos-titulo">
-    <h2 id="datos-titulo">Datos personales</h2>
+    <h2 id="datos-titulo">{{ icon('user') }} Datos personales</h2>
     <dl class="facts">
       <dt>DNI</dt><dd>{{ kid.dni_label }}</dd>
       <dt>Nacimiento</dt><dd>{{ kid.birth_label }}{% if kid.age_label %} · {{ kid.age_label }}{% endif %}</dd>
       <dt>Domicilio</dt><dd>{{ kid.address_label }}</dd>
     </dl>
     {% if kid.notes %}<p class="callout">{{ kid.notes }}</p>{% endif %}
-    <p class="form-actions"><a class="btn btn-primary" href="{{ url_for('records.edit_kid', person_id=kid.id, **filters.query()) }}#datos-personales">Editar datos</a></p>
+    <p class="form-actions"><a class="btn btn-primary" href="{{ url_for('records.edit_kid', person_id=kid.id, **filters.query()) }}#datos-personales">{{ icon('edit',16) }}Editar datos</a></p>
   </section>
   <section class="card" aria-labelledby="tutores">
-    <h2 id="tutores">Familia</h2>
+    <h2 id="tutores">{{ icon('kids') }} Familia</h2>
     {% if kid.guardians %}
-      {% for tutor in kid.guardians %}
-      <div class="guardian">
-        <strong>{{ tutor.full_name }}</strong>
-        <p class="quiet">{{ tutor.relationship_label }}{% if tutor.is_primary %} · Contacto principal{% endif %}{% if tutor.dni_label %} · DNI {{ tutor.dni_label }}{% endif %}{% if tutor.occupation %} · {{ tutor.occupation }}{% endif %}</p>
-        <p class="phones">{{ tutor.phone_1 }}{% if tutor.phone_2 %}<br>{{ tutor.phone_2 }}{% endif %}</p>
-        {% if tutor.email %}<p class="quiet">{{ tutor.email }}</p>{% endif %}
-        {% if tutor.shared_with %}<p class="quiet">También en: {{ tutor.shared_with|join(", ") }}</p>{% endif %}
-      </div>
-      {% endfor %}
+      {% from 'kids/_contact.html' import contact with context %}
+      {% for tutor in kid.guardians %}{{ contact(tutor, kid.id) }}{% endfor %}
     {% else %}
     <p>Sin tutor cargado.</p>
     {% endif %}

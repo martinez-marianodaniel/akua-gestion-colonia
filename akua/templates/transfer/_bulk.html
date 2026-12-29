@@ -3,13 +3,13 @@
 <input type="hidden" name="total_confirmado" value="0">
 {% if bulk %}
 <section class="batch-groups" aria-labelledby="rules-title">
-  <div class="section-row"><h2 id="rules-title">Confirmar por grupo</h2><span class="scope">Todo el archivo · todas las páginas</span></div>
+  <div class="section-row"><h2 id="rules-title" tabindex="-1">Confirmar por grupo</h2><span class="scope">Todo el archivo · todas las páginas</span></div>
   <p class="hint">Marcá solo lo que verificaste. Los pagos con monto desconocido no se suman a la recaudación ni generan recibos. El resto queda pendiente.</p>
   {% for kind, g in bulk.items() %}
   {% set historical = g.options[0].historical is defined %}
-  <article class="bulk-rule" data-bulk="{{ kind }}" data-stamp="{{ g.stamp }}">
+  <article class="bulk-rule{% if historical %} historical-rule{% endif %}" data-bulk="{{ kind }}" data-stamp="{{ g.stamp }}">
     <div class="bulk-intro">
-      <div><strong>{{ g.title }}</strong> <span class="scope">· {{ g.options|length }} {{ 'caso' if g.options|length==1 else 'casos' }}</span>
+      <div><span class="rule-kind">{{ icon('calendar' if kind in ['turnos','temporadas'] else 'backup' if historical else 'pay',15) }} {{ 'Turnos' if kind=='turnos' else 'Monto desconocido' if historical else 'Señas' if kind=='senas' else 'Temporadas' if kind=='temporadas' else 'Pagos' }}</span><strong>{{ g.title }}</strong> <span class="scope">· {{ g.options|length }} {{ 'caso' if g.options|length==1 else 'casos' }}</span>
         <p>{{ g.rule }}</p>
         {% if kind=='parciales' %}<p>Precio total propuesto <b>{{ ars(g.price) }}</b> · Saldo indicado <b>{{ ars(g.due) }}</b></p>{% endif %}
       </div>
@@ -22,6 +22,10 @@
       En las temporadas sin cobro seleccionado, confirmar solo la inscripción y el precio. Dejar el pago por verificar.
     </label>
     {% endif %}
+    <div class="bulk-progress">
+      <progress max="{{ g.options|length }}" value="{{ g.checked|length }}" aria-label="Casos seleccionados · {{ g.title }}"></progress>
+      <span data-chosen></span>
+    </div>
     <details>
       <summary>Ver y elegir registros <span data-counter></span></summary>
       {% if g.options|length > 12 %}<label class="field">Buscar en este grupo<input type="search" data-rule-search autocomplete="off"></label>{% endif %}

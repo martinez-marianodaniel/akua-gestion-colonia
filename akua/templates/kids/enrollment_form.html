@@ -8,7 +8,6 @@
   <a class="back" href="{{ url_for('kids.detail', person_id=kid.id, **filters.query()) }}#inscripciones">Volver al legajo</a>
   {% endif %}
   <span class="grow"></span>
-  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
 </header>
 <div class="sheet">
   <div class="sheet-inner narrow">
@@ -72,7 +71,7 @@
           <select name="period_id">
             <option value="">Elegir</option>
             {% for period in catalog.periods %}
-            <option value="{{ period.id }}" {% if values.period_id == period.id|string %}selected{% endif %}>{{ period.label }}</option>
+            <option value="{{ period.id }}" data-start="{{ period.starts_on }}" data-end="{{ period.ends_on }}" {% if values.period_id == period.id|string %}selected{% endif %}>{{ period.label }}</option>
             {% endfor %}
           </select>
           {% if errors.get('period_id') %}<span class="field-error">{{ errors.get('period_id') }}</span>{% endif %}

@@ -31,6 +31,11 @@
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
     <input type="hidden" name="season_id" value="{{ health.values.season_id }}">
     {% if health.errors.get('season_id') %}<p class="field-error" role="alert">{{ health.errors.season_id }}</p>{% endif %}
+    <nav class="jump clinical-nav" aria-label="Secciones de la ficha">
+      {% for key,name in [('cobertura','Cobertura'),('enfermedades','Enfermedades'),('antecedentes','Antecedentes'),('alergias','Alergias y tratamientos'),('vacunas','Sangre y vacunas'),('declaracion','Declaración')] %}
+      <button type="button" data-jump="salud-{{ key }}" class="btn btn-small">{{ name }}</button>
+      {% endfor %}
+    </nav>
     <div class="health-layout">
       <section class="health-section">
         <h3>Datos personales</h3>
@@ -62,7 +67,7 @@
         {% endif %}
       </section>
       <section class="health-section">
-        <h3>Cobertura médica</h3>
+        <h3 id="salud-cobertura" tabindex="-1">Cobertura médica</h3>
         <div class="choice" data-reveal="informada" data-target="cobertura-extra">
           <span class="field-line">Obra social, seguro o prepaga</span>
           <span class="tri">
@@ -96,11 +101,11 @@
         <p class="note">Cargar datos no marca la ficha como firmada ni reemplaza la autorización médica.</p>
       </section>
       <section class="health-section wide">
-        <h3>Enfermedades que padece o padeció</h3>
+        <h3 id="salud-enfermedades" tabindex="-1">Enfermedades que padece o padeció</h3>
         <p class="quiet">Elegí Sí o No para cada enfermedad. Si no tenés el dato, marcá Sin informar.</p>
         <div class="condition-grid">
           {% for code, label in health.conditions %}
-          <div class="condition">
+          <div class="condition" role="group" aria-label="{{ label }}">
             <span>{{ label }}</span>
             <span class="tri">
               <label><input type="radio" name="condicion_{{ code }}" value="sin_informar" {% if health.values.conditions[code] == 'sin_informar' %}checked{% endif %}> Sin informar</label>
@@ -115,7 +120,7 @@
         </label>
       </section>
       <section class="health-section">
-        <h3>Antecedentes de interés</h3>
+        <h3 id="salud-antecedentes" tabindex="-1">Antecedentes de interés</h3>
         <label class="field"><span class="field-line">Operaciones <span class="opt">(opcional)</span></span><textarea name="surgeries" maxlength="500" rows="1" data-crece>{{ health.values.surgeries }}</textarea></label>
         <label class="field"><span class="field-line">Traumatismos <span class="opt">(opcional)</span></span><textarea name="traumas" maxlength="500" rows="1" data-crece>{{ health.values.traumas }}</textarea></label>
         <label class="field"><span class="field-line">Fracturas <span class="opt">(opcional)</span></span><textarea name="fractures" maxlength="500" rows="1" data-crece>{{ health.values.fractures }}</textarea></label>
@@ -123,7 +128,7 @@
         <label class="field"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span><textarea name="history_notes" maxlength="500" rows="1" data-crece>{{ health.values.history_notes }}</textarea></label>
       </section>
       <section class="health-section">
-        <h3>Alergias y tratamientos</h3>
+        <h3 id="salud-alergias" tabindex="-1">Alergias y tratamientos</h3>
         {% with name='allergies', label='Presenta alergias', current=health.values.allergies, reveal='si', target='alergia-extra' %}{% include "kids/_choice.html" %}{% endwith %}
         <div id="alergia-extra" class="extra-fields" {% if health.values.allergies != 'si' %}hidden{% endif %}>
           <label class="field"><span class="field-line">A qué <span class="opt">(opcional)</span></span><textarea name="allergy_detail" maxlength="500" rows="1" data-crece>{{ health.values.allergy_detail }}</textarea></label>
@@ -140,7 +145,7 @@
         </div>
       </section>
       <section class="health-section">
-        <h3>Grupo sanguíneo y vacunas</h3>
+        <h3 id="salud-vacunas" tabindex="-1">Grupo sanguíneo y vacunas</h3>
         <label class="field"><span class="field-line">Grupo <span class="opt">(opcional)</span></span>
           <select name="blood_group">
             <option value="" {% if not health.values.blood_group %}selected{% endif %}>Sin informar</option>
@@ -163,7 +168,7 @@
         <label class="field"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span><textarea name="vaccine_notes" maxlength="500" rows="1" data-crece>{{ health.values.vaccine_notes }}</textarea></label>
       </section>
       <section class="health-section wide">
-        <h3>Declaración y responsable</h3>
+        <h3 id="salud-declaracion" tabindex="-1">Declaración y responsable</h3>
         <blockquote class="declaration">DEJO CONSTANCIA QUE CONOZCO Y ACEPTO LAS ACTIVIDADES QUE REALIZA MI HIJO/A EN LAS INSTALACIONES DE AKUA. Y DEJO CONSTANCIA DE HABERLE REALIZADO LOS CONTROLES MEDICOS QUE LE PERMITEN REALIZAR DICHA ACTIVIDAD.</blockquote>
         <label class="field"><span class="field-line">Adulto que firma <span class="opt">(opcional)</span></span>
           <select name="signer_id" {% if health.values.delivery_status == 'recibida' %}disabled{% endif %}>

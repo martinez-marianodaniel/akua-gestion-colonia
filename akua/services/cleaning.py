@@ -192,7 +192,25 @@ def posted_tutor_blocks(form) -> list[dict[str, str]]:
     return blocks or [blank_tutor_block()]
 
 
-def validate_tutor(form, *, prefix: str = "tutor_") -> tuple[dict | None, dict[str, str]]:
+def primary_phone_error(value: str | None) -> str:
+    """Solo para contactos manuales. Se guarda el formato ingresado."""
+    raw = (value or "").strip()
+    if not raw:
+        return "Completá al menos un teléfono del tutor."
+    number = re.split(r"(?:int\.?|ext\.?|x)", raw, maxsplit=1, flags=re.I)[0]
+    digits = re.sub("[^0-9]", "", number)
+    if (len(raw) > 40 or not re.fullmatch(r"\+?[0-9\s()./–-]+(?:\s*(?:int\.?|ext\.?|x)\s*[0-9]+)?", raw, re.I)
+            or len(digits) < 6):
+        return "Revisá el teléfono. Incluí al menos seis dígitos, con el prefijo si corresponde."
+    if raw.startswith("+") or digits.startswith("00"):
+        international = digits if raw.startswith("+") else digits[2:]
+        minimum = 13 if international.startswith("549") else 12 if international.startswith("54") else 7
+        if not minimum <= len(international) <= 15:
+            return "Revisá el teléfono internacional. Indicá el número completo."
+    return ""
+
+
+def validate_tutor(form, *, prefix: str = "tutor_", manual: bool = False) -> tuple[dict | None, dict[str, str]]:
     """None significa que no se cargó un tutor. Un campo suelto sí es un error."""
 
     name = _name(form.get(f"{prefix}name") or "", 120)
@@ -214,6 +232,10 @@ def validate_tutor(form, *, prefix: str = "tutor_") -> tuple[dict | None, dict[s
         errors[f"{prefix}occupation"] = "La ocupación es demasiado larga."
         occupation = occupation[:80]
     phone_clean = _phone(phone, f"{prefix}phone", errors)
+    if manual:
+        first_error, second_error = primary_phone_error(phone), primary_phone_error(phone_2)
+        if first_error and second_error:
+            errors[f"{prefix}phone"] = first_error if phone or not phone_2 else second_error
     phone_2_clean = _phone(phone_2, f"{prefix}phone_2", errors)
     email = _optional_email(email_raw, errors, key=f"{prefix}email")
     dni, dni_error = _optional_dni(dni_raw)
@@ -243,7 +265,7 @@ def collect_tutors(form) -> tuple[list[dict], dict[str, str]]:
     for prefix in tutor_prefixes(form):
         guardian_raw = (form.get(f"{prefix}guardian_id") or "").strip()
         if guardian_raw:
-            if not guardian_raw.isdigit():
+            if not guardian_raw.isascii() or not guardian_raw.isdigit() or len(guardian_raw) > 18:
                 errors[f"{prefix}guardian_id"] = "Ese tutor no es válido."
                 continue
             guardian_id = int(guardian_raw)
@@ -264,7 +286,7 @@ def collect_tutors(form) -> tuple[list[dict], dict[str, str]]:
             if item["is_primary"]:
                 primaries.append(item)
             continue
-        cleaned, block_errors = validate_tutor(form, prefix=prefix)
+        cleaned, block_errors = validate_tutor(form, prefix=prefix, manual=True)
         errors.update(block_errors)
         if cleaned is None or block_errors:
             continue

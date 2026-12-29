@@ -60,6 +60,8 @@ CONCEPT_OPTIONS = tuple(CONCEPT_LABELS.items())
 METHOD_LABELS = {
     "efectivo": "Efectivo",
     "mercado_pago": "Mercado Pago",
+    "debito": "Tarjeta de débito",
+    "credito": "Tarjeta de crédito",
 }
 
 METHOD_OPTIONS = tuple(METHOD_LABELS.items())

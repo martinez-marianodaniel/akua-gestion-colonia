@@ -20,7 +20,7 @@ def portrait(person_id: int, kind: str):
     data_dir = current_app.config["SETTINGS"].data_dir
     try:
         if kid.photo_kind == "ejemplo":
-            path = ensure_avatar(data_dir, person_id, kind)
+            path = ensure_avatar(data_dir, person_id, kind, kid.avatar_file)
         else:
             path = stored_portrait(data_dir, person_id, kind)
     except PhotoError:

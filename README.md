@@ -1,78 +1,63 @@
-# AKUA · Gestión de colonia de verano
+# AKUA · Gestión de Colonia
 
-**1.0.4 · Versión A Final · Edición de portfolio para Windows**
+**1.1.0 para Windows** · [Descargas y guía de uso](https://github.com/martinez-marianodaniel/akua-gestion-colonia/releases/tag/v1.1.0)
 
-AKUA reúne en un legajo la asistencia, los contactos familiares, los pagos, los recibos y la documentación de cada chico. Funciona en la PC de la colonia, incluso cuando no hay conexión a Internet.
+AKUA reúne las inscripciones, la cuenta de cada temporada, los contactos y la documentación de una colonia de verano. Está pensado para una operadora que atiende a las familias desde una PC. Las capturas muestran la aplicación de escritorio con datos ficticios.
 
-En la planilla de una temporada, un chico puede aparecer con el apellido primero en diciembre, con una abreviatura en enero y sin turno en febrero. Otra dificultad son las anotaciones de pago repetidas. AKUA lee las hojas en conjunto, propone una interpretación y permite que la persona a cargo confirme lo que pudo verificar.
+![Listado de chicos y vista rápida con dos teléfonos en tema claro](docs/capturas/chicos.png)
 
-![Pantalla de revisión por grupos con datos ficticios](docs/capturas/importacion.png)
+## Trabajo diario
 
-## Del Excel al legajo
+- Importá una planilla de Excel, revisá las hojas y confirmá los registros aprobados. Podés volver a analizar una planilla actualizada y resolver casos individuales sin editar el archivo original.
+- Buscá un chico por nombre o DNI. En el legajo podés gestionar responsables, turnos, períodos, importes acordados y documentación.
+- Cada tutor conserva hasta dos teléfonos. Los botones de WhatsApp identifican cada número válido y agrupan formatos equivalentes. Correo abre un borrador de Gmail. La operadora revisa el destino y decide si envía el mensaje.
+- Registrá señas y cobros, consultá movimientos y saldos, emití recibos PDF y anulá con motivo. Las opciones de débito y crédito registran el medio informado. El cobro se procesa fuera de AKUA.
+- Completá fichas médicas localmente, imprimí formularios y registrá la recepción de documentos. Google Forms es opcional y requiere configuración.
+- Creá y verificá copias cifradas en otra unidad. Guardá la clave de respaldo por separado. Antes de restaurar, verificá el archivo y hacé una copia del estado actual.
 
-1. **Importar.** Se reconocen los encabezados, grupos y períodos. Las pestañas ajenas quedan identificadas y las hojas dudosas se señalan. El libro original se conserva.
-2. **Revisar.** La operadora puede comparar nombres, períodos, turnos y referencias familiares. Si dos hermanos comparten teléfono, se mantienen separados. Una coincidencia aproximada requiere una decisión.
-3. **Confirmar.** Las propuestas compatibles admiten selección por grupo y exclusiones. Lo dudoso puede quedar pendiente. La reimportación aprovecha los vínculos ya confirmados cuando los datos siguen siendo compatibles.
-4. **Trabajar con la cuenta.** La jornada completa es un turno. El contrato puede ser mensual o de temporada. Cada seña se descuenta del período que corresponde. Al unificar meses se conservan los movimientos.
+![Cuenta de la temporada, pagos y saldos por mes en tema oscuro](docs/capturas/pagos.png)
 
-### Pagos y recibos
+## Del Excel a los legajos
 
-El historial muestra importes, fechas y medios cuando se conocen. Permite emitir recibos PDF y anular un pago con motivo. Si se confirmó que diciembre está pago y solo se conoce la seña, se distingue el importe registrado del total todavía desconocido. Completar el monto posteriormente permite registrar únicamente la diferencia.
+Una misma persona puede aparecer en varias hojas. La revisión muestra cuántos legajos y períodos propone importar, las coincidencias y las dudas de identidad. Antes de confirmar, la operadora puede revisar las señas por mes y dejar pendientes los datos que falta comprobar.
 
-![Pago parcial e historial en tema oscuro](docs/capturas/pagos.png)
+![Revisión de tres hojas y veinticuatro inscripciones ficticias](docs/capturas/importacion.png)
 
-### Documentación y resguardo
+## Instalación en Windows
 
-- Fichas médicas, recepción de la ficha firmada y registro de documentos en papel o adjuntos digitales.
-- Búsqueda por chico o tutor, filtros, datos de contacto y exportación de listados.
-- Inicio con contraseña, bloqueo por inactividad y copias cifradas con verificación y restauración.
-- Integración opcional con Google Forms. La lectura de respuestas requiere conexión y autorización propia. Los cambios se revisan antes de incorporarlos. Ver la [guía de formularios](formularios/GUIA-GOOGLE.md).
+Usá Windows 10 u 11 de 64 bits compatible con Microsoft Edge WebView2 Runtime. Cerrá AKUA antes de actualizar y hacé una copia verificada.
 
-![Edición de la inscripción y del precio acordado](docs/capturas/inscripcion.png)
+1. Para presentar, extraé **AKUA-Portable.zip** en una carpeta con permiso de escritura. Abrí **AKUA-Presentacion.exe** junto a su carpeta `_internal`. Usá información ficticia. Conservá el ZIP sin abrir para obtener otra copia limpia.
+2. Para instalar, ejecutá **AKUA-Instalador.exe** y seguí el asistente. Abrí **AKUA Colonia** desde el escritorio o el menú Inicio.
+3. Comprobá el perfil indicado en la pantalla. En una carpeta nueva, creá una contraseña de al menos 12 caracteres. Elegí importar Excel o registrar el primer chico manualmente.
 
-Las capturas provienen de ensayos locales de A Final con datos ficticios. La edición publicada arranca vacía. La aprobación de la versión por el desarrollador no implica su instalación en una institución.
+Presentación guarda los datos junto al ejecutable en `DatosPresentacion`. La instalación usa `%LOCALAPPDATA%\AKUA\GestionColoniaOficial`, fuera de la carpeta del programa. Desinstalar conserva los datos. Cerrá la ventana y esperá a que termine el proceso antes de mover una copia.
 
 ## Arquitectura
 
-| Componente | Responsabilidad |
-|---|---|
-| Flask, Waitress y Jinja2 | Aplicación local en la interfaz de red de la propia PC, rutas y vistas |
-| HTML, CSS y JavaScript | Formularios, búsqueda, revisión de propuestas y temas claro y oscuro |
-| SQLAlchemy y SQLite | Persistencia, transacciones y migraciones versionadas |
-| openpyxl, ReportLab, Pillow y pypdf | Planillas, recibos, imágenes y documentación |
-| PyWebView y Edge WebView2 | Ventana de escritorio opcional en Windows |
+Aplicación de escritorio para un puesto de trabajo. PyWebView y WebView2 muestran HTML, CSS y JavaScript locales. Waitress reserva un puerto libre en la interfaz de loopback. Flask y Jinja procesan las vistas. SQLAlchemy administra SQLite con migraciones hasta v019. Los importes se guardan en centavos.
 
-En `akua/routes` se reciben las solicitudes. Los servicios de `akua/services` validan y aplican decisiones. Los modelos y las migraciones están en `akua/models` y `akua/migrations`. La interfaz se guarda en `akua/templates` y `akua/static`. La interpretación del Excel es local y determinista. No envía el archivo a modelos remotos.
+Openpyxl lee Excel. ReportLab y pypdf intervienen en los documentos PDF. Pillow procesa imágenes y phonenumbers valida los contactos. El núcleo funciona sin conexión. WhatsApp, Gmail y los servicios opcionales de Google requieren conectividad y cuenta externa.
 
-## Ejecutar en Windows 10 u 11
+El portable y el instalador incluyen el entorno de Python. Las descargas se distribuyen en GitHub Releases con sus sumas SHA-256. Para comprobar un archivo en PowerShell, ejecutá `Get-FileHash .\AKUA-Instalador.exe -Algorithm SHA256` y compará el resultado con el correspondiente en `SHA256SUMS.txt`.
 
-Usá Python 3.12 de 64 bits y PowerShell en la raíz del repositorio. La preparación inicial de dependencias necesita acceso a los paquetes.
+## Ejecutar la edición pública desde las fuentes
+
+Con Python 3.12 de 64 bits, abrí PowerShell en la raíz de este repositorio.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:AKUA_PROFILE = "produccion"
-$env:AKUA_DATA_DIR = "$env:LOCALAPPDATA\AKUA\GestionColoniaPortfolio"
-$env:AKUA_PORT = "8765"
-.\.venv\Scripts\python.exe -m akua --abrir
-```
-
-Abrí [AKUA local](http://127.0.0.1:8765/acceso) y creá una contraseña de al menos 12 caracteres. En una carpeta nueva se carga el catálogo de temporada. Usá únicamente información ficticia para evaluar el proyecto. Para detener el servidor presioná Ctrl+C en PowerShell. También podés usar `Iniciar AKUA.bat` con el entorno preparado. La opción `--ventana` en lugar de `--abrir` requiere WebView2.
-
-## Probar la edición pública
-
-```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s comprobaciones -v
+& ".\Iniciar AKUA.bat"
 ```
 
-Los controles usan carpetas temporales y un Excel ficticio creado en memoria. Verifican el primer inicio, una hoja ajena, la reimportación y tres señas de igual valor para meses distintos. La batería de escritorio y los recursos de desarrollo se mantienen separados del portfolio.
+El lanzador de evaluación abre el navegador en el puerto local 8765 y reserva una carpeta independiente en `%LOCALAPPDATA%\AKUA\GestionColoniaPortfolio`. Creá una contraseña, usá datos ficticios y presioná Ctrl+C en la consola para cerrar el servidor. Las comprobaciones públicas crean un Excel temporal en memoria y verifican el primer ingreso, la reimportación y las señas mensuales.
 
-## Privacidad y alcance
+## Alcance y privacidad
 
-Las copias de seguridad externas se cifran. Para proteger la base activa y los adjuntos locales se necesitan controles de acceso y protección del dispositivo. El repositorio no distribuye bases, planillas originales, credenciales ni instaladores. La personalización para otras colonias queda pendiente.
-
-## Autor y metodología
+El repositorio conserva la edición de portfolio, separada de las herramientas internas de desarrollo, empaquetado y ensayo. La distribución de escritorio se compiló con PyInstaller e Inno Setup. Las copias externas están cifradas. Protegé el acceso a Windows y a la unidad que contiene la base activa y los adjuntos.
 
 **Mariano Daniel Martínez** · [GitHub](https://github.com/martinez-marianodaniel)
 
-Desarrollo asistido por IA con relevamiento de necesidades, implementación iterativa y validación funcional y visual. Publicación para presentación profesional. No se concede una licencia de reutilización por defecto.
+Desarrollo asistido por IA con relevamiento de necesidades, implementación iterativa y validación funcional y visual. Publicación para presentación profesional.

@@ -3,7 +3,6 @@ import hmac
 import json
 import secrets
 import threading
-import webbrowser
 from time import monotonic
 
 from flask import (
@@ -406,11 +405,7 @@ def contact(pid):
         link = invitations.external(action, recipient, invitations.message(cfg["url"], invite.code))
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
-    try:
-        opened = webbrowser.open_new_tab(link)
-    except (webbrowser.Error, OSError):
-        opened = False
-    if not opened:
+    if not invitations.open_external(link):
         return jsonify(error="No se pudo abrir el navegador externo. Copiá el mensaje."), 503
     return jsonify(opened=True)
 

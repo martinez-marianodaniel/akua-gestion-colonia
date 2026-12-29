@@ -159,8 +159,12 @@
         if (!row.hidden) visible++;
       });
       $("[data-empty]").hidden=visible!==0;
+      document.querySelectorAll("[data-filter]").forEach(btn => {
+        btn.setAttribute("aria-pressed", String(filter.value === btn.dataset.filter));
+      });
     }
     filter.onchange=query.oninput=apply;
+    apply();
     document.querySelectorAll("[data-filter]").forEach(btn=>btn.onclick=()=>{
       filter.value=filter.value===btn.dataset.filter?"":btn.dataset.filter;
       apply();

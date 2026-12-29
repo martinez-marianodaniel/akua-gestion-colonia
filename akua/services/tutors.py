@@ -64,6 +64,16 @@ def add_link(session, person: Person, cleaned: dict, *, guardian: Guardian | Non
     return link
 
 
+def complete_missing_phone(guardian: Guardian, number: str) -> None:
+    """Actualizar el dato compartido solo al vincular, tras confirmar el alcance."""
+    if (guardian.phone_1 or "").strip() or (guardian.phone_2 or "").strip():
+        raise ValueError("El tutor ya tiene teléfono.")
+    guardian.phone_1 = number
+    guardian.search_text = guardian_search_text(
+        guardian.full_name, guardian.dni, number, guardian.phone_2, guardian.email
+    )
+
+
 def update_link(person: Person, guardian: Guardian, cleaned: dict) -> None:
     link = _link(person, guardian.id)
     guardian.full_name = cleaned["full_name"]

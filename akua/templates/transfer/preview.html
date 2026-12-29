@@ -4,12 +4,12 @@
 <header class="topbar">
   <a class="back" href="{{ url_for('transfer.index') }}">Volver a importar</a>
   <span class="grow"></span>
-  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+  {% with stage=2 %}{% include 'transfer/_steps.html' %}{% endwith %}
 </header>
 <div class="sheet review-scroll">
   <div class="sheet-inner import-review">
-    <section class="card page-card">
-      <div class="section-row"><h1>Revisar importación</h1><span class="scope">{{ summary.filename or batch.filename }} · {{ cards.filas }} filas</span></div>
+    <section class="card page-card analysis" id="resumen-archivo" tabindex="-1">
+      <div class="section-row"><h1>Revisar importación</h1><span class="scope">{{ icon("file",16) }} {{ summary.filename or batch.filename }} · {{ cards.filas }} filas</span></div>
       {% if result.error %}<p class="field-error" role="alert">{{ result.error }}</p>{% endif %}
       {% if summary.errors %}
       <div class="warn-box" role="alert">
@@ -44,6 +44,12 @@
 
     {% if batch.status != 'incompatible' %}
     <section class="card page-card">
+      <div class="review-toolbar">
+      <div class="jump" aria-label="Ir a la sección">
+        {% if bulk %}<button type="button" class="btn btn-small" data-jump="rules-title">{{ icon("check",16) }}Grupos</button>{% endif %}
+        <a class="btn btn-small pending-link" {% if filters.vista=='revision' %}aria-current="page"{% endif %} href="{{ url_for('transfer.preview',batch_id=batch.id,vista='revision') }}#casos">Pendientes</a>
+        <button type="button" class="btn btn-small" data-jump="casos">{{ icon("kids",16) }}Casos individuales</button>
+      </div>
       <form class="filters" method="get">
         <label class="field">Mostrar
           <select name="vista">
@@ -58,9 +64,9 @@
         <label class="field grow">Buscar
           <input name="q" value="{{ filters.q }}" placeholder="Nombre o tutor">
         </label>
-        <button class="btn" type="submit">Filtrar</button>
+        <button class="btn" type="submit">{{ icon("search",16) }} Filtrar</button>
       </form>
-      <p class="hint">{{ total }} {{ 'caso' if total == 1 else 'casos' }} en esta vista. Página {{ page }} de {{ pages }}.</p>
+      </div>
       <form id="confirm-file" method="post" data-import-wait="Creando respaldo e incorporando registros" data-save="{{ url_for('transfer.update', batch_id=batch.id) }}">
         <p class="save-error" data-save-error hidden role="alert">No se pudo guardar la decisión. La selección sigue en pantalla. Revisá la conexión y volvé a intentar. <button type="button" class="btn btn-small" data-retry>Reintentar guardado</button></p>
         <input type="hidden" name="csrf" value="{{ csrf_token }}">
@@ -71,6 +77,11 @@
         <input type="hidden" name="pagina" value="{{ page }}">
         <input type="hidden" name="integral" value="1">
         {% include 'transfer/_bulk.html' %}
+        <div class="case-start">
+          <h2 id="casos" tabindex="-1">Revisión individual</h2>
+      <p class="hint">{{ total }} {{ 'caso' if total == 1 else 'casos' }} en esta vista. Página {{ page }} de {{ pages }}.</p>
+          <button type="button" data-jump="resumen-archivo" class="btn btn-small">Volver al resumen</button>
+        </div>
         {% if people|selectattr("attention")|list %}<h2 class="attention-heading">Casos para revisar</h2>{% endif %}
         {% if people|selectattr('case','defined')|selectattr('case.deposit')|list|length > 1 %}
         <details class="case-batch card">
@@ -253,9 +264,9 @@
 {% if batch.status != 'incompatible' %}
 <footer class="review-dock">
   <div><strong data-review-total data-prior-admin="{{ previous_admin }}" data-previous="{{ previous }}" aria-live="polite"></strong>
-    <small data-admin-summary data-enrollments="{{ cards.meses+cards.temporadas }}" data-exceptions="{{ cards.pendientes }}"></small></div>
+    <small data-admin-summary data-enrollments="{{ cards.meses+cards.temporadas }}" data-exceptions="{{ cards.pendientes }}"></small><span role="status" data-save-state></span></div>
   <a class="btn" href="{{ url_for('transfer.finance', origen='analisis', lote=batch.id, volver_vista=filters.vista, volver_q=filters.q, volver_pagina=page) }}">Revisar pagos importados</a>
-  <button class="btn btn-primary" type="submit" form="confirm-file" data-final>Importar registros aprobados</button>
+  <button class="btn btn-primary" type="submit" form="confirm-file" data-final>{{ icon("check",17) }} Importar registros aprobados</button>
 </footer>
 {% endif %}
 {% endblock %}

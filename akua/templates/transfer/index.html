@@ -4,10 +4,10 @@
 <header class="topbar">
   <a class="back" href="{{ url_for('kids.index') }}">Volver al listado</a>
   <span class="grow"></span>
-  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+  {% with stage=1 %}{% include 'transfer/_steps.html' %}{% endwith %}
 </header>
 <div class="sheet">
-  <div class="sheet-inner">
+  <div class="sheet-inner upload-page">
     <section class="card page-card">
       <h1>Importar Excel</h1>
       <p class="lede">Elegí el archivo de inscripciones del club. AKUA lo lee y no lo modifica.</p>
@@ -16,6 +16,7 @@
       <form method="post" action="{{ url_for('transfer.upload') }}" enctype="multipart/form-data" data-import-wait="Analizando Excel">
         <input type="hidden" name="csrf" value="{{ csrf_token }}">
         <div class="excel-drop" data-excel>
+          {{ icon("file",40) }}
           <p>Arrastrá el archivo o elegilo en esta computadora.</p>
           <p class="excel-name" data-excel-name hidden></p>
           <p class="field-error" data-excel-error hidden role="alert"></p>
@@ -31,6 +32,14 @@
         </div>
       </form>
     </section>
+    <aside class="import-guide">
+      <h2>Cómo importar</h2>
+      <ol>
+        <li><b>Elegí la planilla</b>Usá el archivo .xlsx de inscripciones. Podés volver a analizarlo si hay novedades.</li>
+        <li><b>Revisá las propuestas</b>Verificá coincidencias, turnos y pagos. Podés dejar dudas pendientes.</li>
+        <li><b>Confirmá lo revisado</b>AKUA hace una copia antes de guardar. Solo registra los cobros que confirmás.</li>
+      </ol>
+    </aside>
     <details class="card page-card">
       <summary>Importaciones anteriores</summary>
       {% if batches %}

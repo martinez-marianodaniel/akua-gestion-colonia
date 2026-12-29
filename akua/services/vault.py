@@ -36,7 +36,7 @@ def validate(folder, profile):
         if (con.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
                 or con.execute("PRAGMA foreign_key_check").fetchone()
                 or con.execute("SELECT profile FROM installations WHERE id=1").fetchone() != (profile,)
-                or revisions not in (expected,expected[:17],expected[:16],expected[:15],expected[:14],expected[:13],expected[:12],expected[:11])):
+                or len(revisions) < 11 or revisions != expected[:len(revisions)]):
             raise ValueError
         files = "SELECT person_id,stored_name,byte_size FROM documents"
         if len(revisions)>=18:

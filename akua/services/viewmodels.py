@@ -130,6 +130,7 @@ class GuardianView:
     dni_label: str
     is_primary: bool
     shared_with: list[str]
+    channels: dict[str, str]
 
 
 @dataclass

@@ -4,17 +4,12 @@
   {% set medical_paper=health.ready and health.values.delivery_status=='recibida' and health.values.reception_kind=='papel' %}
   {% set post=request.form if document_error and request.endpoint=='clinic.upload_document' else {} %}
   {% set medium=post.get('medium','digital') %}
-  {% if medical_paper %}
-  <article class="card doc-card"><h3>Ficha médica firmada · Original en papel</h3>
-    <p><span class="badge badge-recibida">Documento firmado recibido</span> {{ health.values.recorded_label }} · {{ health.season_name }}</p>
-    <a href="{{ reception_url }}">Agregar copia o actualizar recepción en Ficha médica</a>
-  </article>
-  {% endif %}
   {% if document_error %}<p class="warn-box" role="alert">{{ document_error }}</p>{% endif %}
+  <div class="documents-work">
   <form class="card" data-new-document method="post" action="{{ url_for('clinic.upload_document', person_id=kid.id) }}" enctype="multipart/form-data">
     {% include "kids/_hidden_filters.html" %}
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
-    <h3>Registrar documento</h3>
+    <h3>{{ icon("plus") }} Registrar documento</h3>
     <div class="form-grid compact">
       <label class="field"><span class="field-line">Tipo <abbr class="req" title="Obligatorio">*</abbr></span>
         <select name="kind" required>
@@ -24,25 +19,25 @@
           {% endfor %}
         </select>
       </label>
-      <label class="field" data-general>¿Cómo se recibió? *
+      <label class="field" data-general><span class="field-line">¿Cómo se recibió? <abbr class="req" title="Obligatorio">*</abbr></span>
         <select name="medium" required>
-          {% for value,title in [('digital','Archivo digital'),('papel','Documento físico'),('ambos','Documento físico con copia digital')] %}
+          {% for value,title in [('digital','Archivo digital'),('papel','Documento físico'),('ambos','Papel y copia digital')] %}
           <option value="{{ value }}" {% if medium==value %}selected{% endif %}>{{ title }}</option>
           {% endfor %}
         </select>
       </label>
-      <label class="field" data-general>Fecha de recepción <span data-date-required>*</span>
+      <label class="field" data-general><span class="field-line">Fecha de recepción <span data-date-required>*</span></span>
         <input type="date" name="received_on" max="{{ today }}" value="{{ post.get('received_on','') }}">
       </label>
       <label class="field" data-general>Descripción (opcional)
         <input name="description" maxlength="200" value="{{ post.get('description','') }}">
       </label>
-      <label class="field" data-general>Adulto que firmó (si se conoce)
+      <label class="field" data-general>Adulto firmante (opcional)
         <input name="signer" maxlength="120" value="{{ post.get('signer','') }}">
       </label>
       <label class="field" data-general>Estado de la firma
         <select name="signature">
-          {% for value,title in [('sin_informar','Sin informar o no corresponde'),('pendiente','Firma pendiente'),('verificada','Verifiqué la firma requerida')] %}
+          {% for value,title in [('sin_informar','Sin informar o no aplica'),('pendiente','Firma pendiente'),('verificada','Verifiqué la firma requerida')] %}
           <option value="{{ value }}" {% if post.get('signature')==value %}selected{% endif %}>{{ title }}</option>
           {% endfor %}
         </select>
@@ -55,7 +50,7 @@
       <p>Verificá la temporada, el chico y la firma en la ficha médica. Si ya adjuntaste la copia, elegila de la lista.</p>
       <a class="btn btn-primary" href="{{ reception_url }}">Registrar ficha firmada en Ficha médica</a>
     </div>
-    <div class="drop-zone    <div class="drop-zone doc-pick" data-doc-drop>
+    <div class="drop-zone doc-pick" data-doc-drop>
       <p class="doc-client-error field-error" data-doc-error role="alert" hidden></p>
       <p class="doc-chosen" data-doc-name>Ningún archivo elegido</p>
       <p class="quiet" data-doc-meta hidden></p>
@@ -72,6 +67,14 @@
       <button class="btn btn-primary" type="submit">Guardar documento</button>
     </div>
   </form>
+  <div class="archive">
+  <h3>{{ icon("docs") }} Documentos del legajo</h3>
+  {% if medical_paper %}
+  <article class="card doc-card"><h3>Ficha médica firmada · Original en papel</h3>
+    <p><span class="badge badge-recibida">Documento firmado recibido</span> {{ health.values.recorded_label }} · {{ health.season_name }}</p>
+    <a href="{{ reception_url }}">Agregar copia o actualizar recepción en Ficha médica</a>
+  </article>
+  {% endif %}
   {% macro document_picker() %}
             <div class="drop-zone doc-pick" data-doc-drop>
               <p class="doc-client-error field-error" data-doc-error role="alert" hidden></p>
@@ -196,4 +199,6 @@
     {% endfor %}
   </div>
   {% endif %}
+  </div>
+  </div>
 </section>

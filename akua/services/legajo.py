@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from akua.models import Enrollment, HealthForm, ImportRow, Payment, Person, PersonGuardian, Season
+from akua.services.invitations import direct_channels
 from akua.services.format import age_label, format_ars, format_date, format_dni
 from akua.services.labels import (
     CONCEPT_LABELS,
@@ -74,7 +75,7 @@ def load_kid(session, person_id: int) -> KidDetail | None:
         photo_kind=person.photo_kind,
         photo_alt=_photo_alt(person.photo_kind, f"{person.last_name}, {person.first_name}"),
         photo_caption=_photo_caption(person.photo_kind, person.avatar_choice or "", person.first_name),
-        avatar_file=_avatar(person.photo_kind, person.avatar_choice or "", person.first_name),
+        avatar_file=_avatar("ninguna" if person.photo_kind == "ejemplo" else person.photo_kind, person.avatar_choice or "", person.first_name),
         avatar_choice=person.avatar_choice or "",
         dni_label=format_dni(person.dni),
         birth_label=format_date(person.birth_date) or "Sin fecha de nacimiento",
@@ -92,6 +93,7 @@ def load_kid(session, person_id: int) -> KidDetail | None:
                 relationship_label=RELATIONSHIP_LABELS.get(item.kinship, item.kinship),
                 phone_1=item.guardian.phone_1 or "Sin informar",
                 phone_2=item.guardian.phone_2,
+                channels=direct_channels(item.guardian),
                 occupation=item.guardian.occupation or "",
                 email=item.guardian.email or "",
                 dni_label=format_dni(item.guardian.dni) if item.guardian.dni else "",
@@ -149,7 +151,7 @@ def _contact_warning(person) -> str:
     links = list(person.guardian_links or [])
     if not links:
         return "No hay un adulto responsable cargado. Podés continuar: AKUA todavía no exige este dato para inscribir."
-    if not any((link.guardian.phone_1 or "").strip() for link in links):
+    if not any((value or "").strip() for link in links for value in (link.guardian.phone_1, link.guardian.phone_2)):
         return "Ningún adulto tiene un teléfono de contacto. Podés continuar: AKUA todavía no exige este dato para inscribir."
     return ""
 

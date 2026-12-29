@@ -12,7 +12,6 @@
   <a class="back" href="{{ url_for('kids.index', **filters.query()) }}">Volver al listado</a>
   {% endif %}
   <span class="grow"></span>
-  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
 </header>
 <div class="sheet">
   <div class="sheet-inner">
@@ -23,7 +22,7 @@
       {% if not editing %}
       {% with step=1, edit_url=None %}{% include "kids/_steps.html" %}{% endwith %}
       {% endif %}
-      <p class="lede">Cargá el teléfono y el correo en Familia.</p>
+      <p class="lede">{% if editing %}Podés modificar los contactos desde Familia en el legajo.{% else %}Completá los datos del chico y el teléfono de su tutor. El correo es opcional.{% endif %}</p>
       {% if duplicates %}
       <div class="warn-box" role="status">
         <p>Puede que este chico ya tenga legajo. Revisalo y elegí Guardar igual solo si es otro chico.</p>
@@ -62,7 +61,7 @@
             {% if errors.get('dni') %}<span class="field-error">{{ errors.get('dni') }}</span>{% endif %}
           </label>
           <label class="field"><span class="field-line">Nacimiento <span class="opt">(opcional)</span></span>
-            <input name="birth_date" type="date" value="{{ values.birth_date }}">
+            <input name="birth_date" type="date" min="1990-01-01" max="{{ today }}" value="{{ values.birth_date }}">
             {% if errors.get('birth_date') %}<span class="field-error">{{ errors.get('birth_date') }}</span>{% endif %}
           </label>
           <label class="field wide"><span class="field-line">Domicilio <span class="opt">(opcional)</span></span>
@@ -75,7 +74,7 @@
           </label>
           <label class="field"><span class="field-line">Ilustración <span class="opt">(opcional)</span></span>
             <select name="avatar_choice" data-ilustracion-elegir>
-              <option value="" {% if not values.avatar_choice %}selected{% endif %}>Sugerida por el nombre</option>
+              <option value="" {% if not values.avatar_choice %}selected{% endif %}>Según el nombre</option>
               <option value="chico" {% if values.avatar_choice == 'chico' %}selected{% endif %}>Chico</option>
               <option value="chica" {% if values.avatar_choice == 'chica' %}selected{% endif %}>Chica</option>
               <option value="neutro" {% if values.avatar_choice == 'neutro' %}selected{% endif %}>Neutro</option>
@@ -107,14 +106,22 @@
 
       {% if not editing %}
       <section class="family-block" id="tutores-alta">
-        <h2>Familia</h2>
+        <h2>{{ icon("kids") }} Familia</h2>
+        <p class="hint">Completá al menos un teléfono por tutor. Si no marcás un contacto principal, se usa el primero.</p>
         <div data-tutor-list>
           {% for block in tutor_blocks %}
-          <div class="tutor-block" data-tutor-block>
+          <div class="tutor-block" data-tutor-block data-has-phone="{{ 1 if block.has_phone else 0 }}">
             <div class="form-grid compact">
               {% with prefix=block.prefix, current=block %}
                 {% include "kids/_tutor_fields.html" %}
               {% endwith %}
+            </div>
+            <div data-linked-info hidden>
+              <button type="button" class="btn btn-small" data-clear-link>Elegir otro tutor</button>
+              <label class="check" data-fill-phone hidden>
+                <input type="checkbox" name="{{ block.prefix }}confirm_phone" value="1" disabled>
+                Confirmo completar el teléfono en todos los legajos de este tutor.
+              </label>
             </div>
             <button class="btn btn-small" type="button" data-quitar-tutor {% if loop.first %}hidden{% endif %}>Quitar</button>
           </div>
@@ -158,7 +165,7 @@
     {% if editing %}
     <section class="card page-card" aria-labelledby="tutores-editar">
       <h2 id="tutores-editar">Tutores</h2>
-      <p class="help">Un mismo tutor puede vincularse a varios chicos, por ejemplo hermanos. Cambiar el nombre o el teléfono lo actualiza en todos.</p>
+      <p class="help">Un mismo tutor puede vincularse a varios chicos, por ejemplo hermanos. Cambiar el nombre o el teléfono lo actualiza en todos. Completá al menos un teléfono por tutor.</p>
       {% for tutor in kid.guardians %}
       <form class="tutor-edit" method="post" action="{{ url_for('records.save_tutor', person_id=person.id, guardian_id=tutor.id) }}" data-vigilar>
         {% include "kids/_hidden_filters.html" %}
@@ -178,7 +185,7 @@
           "tutor_primary": "1" if tutor.is_primary else ""
         }) %}
         <div class="form-grid">
-          {% with prefix="tutor_", current=ns.current, field_errors=tutor_errors if tutor_error_id is defined and tutor_error_id == tutor.id else {} %}
+          {% with prefix="tutor_", current=tutor_values if tutor_error_id == tutor.id else ns.current, field_errors=tutor_errors if tutor_error_id is defined and tutor_error_id == tutor.id else {} %}
             {% include "kids/_tutor_fields.html" %}
           {% endwith %}
         </div>
@@ -211,7 +218,7 @@
         {% include "kids/_hidden_filters.html" %}
         <input type="hidden" name="csrf" value="{{ csrf_token }}">
         <div class="form-grid">
-          {% with prefix="tutor_", current=tutor_values if tutor_values is defined else {}, field_errors=tutor_errors if tutor_errors is defined else {} %}
+          {% with prefix="tutor_", current=tutor_values if not tutor_error_id else {}, field_errors=tutor_errors if not tutor_error_id else {} %}
             {% include "kids/_tutor_fields.html" %}
           {% endwith %}
         </div>
@@ -224,6 +231,7 @@
       </form>
 
       <h3>Vincular un tutor existente</h3>
+      {% if errors.get("link_phone") %}<p class="field-error" role="alert">{{ errors.link_phone }}</p>{% endif %}
       <form class="filters" method="get" action="{{ url_for('records.edit_kid', person_id=person.id) }}">
         {% include "kids/_hidden_filters.html" %}
         <label class="field">Buscar por nombre
@@ -239,7 +247,14 @@
           <input type="hidden" name="csrf" value="{{ csrf_token }}">
           <input type="hidden" name="guardian_id" value="{{ adult.id }}">
           <strong>{{ adult.full_name }}</strong>
-          <span class="quiet">{{ adult.phone_1 or "Sin informar" }}</span>
+          <input type="hidden" name="tutor" value="{{ tutor_query }}">
+          {% if (adult.phone_1 or "")|trim or (adult.phone_2 or "")|trim %}<span class="quiet">{{ [adult.phone_1, adult.phone_2]|select|join(" · ") }}</span>
+          {% else %}
+          <label class="field">Teléfono principal *
+            <input type="tel" name="tutor_phone" data-contact-phone required maxlength="40" value="{{ request.form.get('tutor_phone','') if request.form.get('guardian_id') == adult.id|string else '' }}">
+          </label>
+          <label class="check"><input type="checkbox" name="tutor_confirm_phone" required value="1"> Confirmo completar el teléfono en todos sus legajos.</label>
+          {% endif %}
           <label class="field">Parentesco
             <select name="tutor_kinship" required>
               {% for code, label in kinship_options %}

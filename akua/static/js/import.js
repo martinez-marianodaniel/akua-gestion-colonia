@@ -55,12 +55,28 @@
     show();
   });
 
+  // El servidor no informa porcentajes. Mostrar la etapa hasta que responda.
+  function processing(form, button) {
+    button.disabled = true;
+    button.textContent = form.dataset.importWait || "Trabajando";
+    const message = document.createElement("div");
+    message.className = "processing";
+    message.setAttribute("role", "status");
+    const title = document.createElement("strong");
+    title.textContent = button.textContent;
+    message.append(title, "Los archivos grandes pueden tardar unos minutos. Mantené abierta esta ventana.");
+    document.body.append(message);
+  }
+
+  window.addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    if (document.querySelector(".processing")) location.reload();
+  });
+
   document.querySelectorAll("form[data-import-wait]:not([data-save])").forEach(function (form) {
     form.addEventListener("submit", function () {
       var button = form.querySelector("[data-excel-go], button[type=submit]");
-      if (!button || button.disabled) return;
-      button.disabled = true;
-      button.textContent = form.getAttribute("data-import-wait") || "Trabajando";
+      if (button && !button.disabled) processing(form, button);
     });
   });
 
@@ -76,11 +92,13 @@
 
   document.querySelectorAll("form[data-save]").forEach(form => {
     const notice = form.querySelector("[data-save-error]");
+    const status = document.querySelector("[data-save-state]");
     let revision = 0, saved = 0, writing = null, leaving = false;
 
     // Serializar instantáneas. Cancelar un fetch no cancela su escritura en SQLite.
     async function flush() {
       while (saved < revision) {
+        if (status) status.textContent = "Guardando selección…";
         const stamp = revision;
         const body = new FormData(form);
         body.set("accion", "decisiones");
@@ -92,8 +110,10 @@
           });
           if (!result.ok || (await result.json()).ok !== true) throw Error();
           saved = stamp;
+          if (status && saved === revision) status.textContent = "Selección guardada";
           notice.hidden = true;
         } catch {
+          if (status) status.textContent = "Selección sin guardar";
           notice.hidden = false;
           notice.scrollIntoView({block:"center"});
           return false;
@@ -135,8 +155,7 @@
       leave(() => {
         if (target === form) {
           const button = document.querySelector("[data-final]") || form.querySelector("button[type=submit]");
-          button.disabled = true;
-          button.textContent = form.dataset.importWait;
+          processing(form, button);
         }
         target.submit();
       });
@@ -192,7 +211,15 @@ document.querySelectorAll("[data-finance]").forEach(function (row) {
   }
   choice.addEventListener("change", showFields);
   showFields();
+  choice.disabled = false;
 });
+
+// La salida con cambios pendientes ya está protegida y cada fila está lista.
+const accountReview = document.querySelector("[data-account-review]");
+if (accountReview) {
+  accountReview.hidden = false;
+  document.querySelector("[data-finance-loading]")?.remove();
+}
 
 document.querySelectorAll('.import-case select[name^="modalidad-"]').forEach(function (select) {
   select.addEventListener("change", function () {
@@ -415,6 +442,10 @@ document.querySelectorAll("form[data-save]").forEach(form => {
       }
       all.checked = ids.length === options.length;
       all.indeterminate = ids.length > 0 && !all.checked;
+      box.dataset.selection = all.checked ? "all" : all.indeterminate ? "some" : "none";
+      box.querySelector("progress").value = ids.length;
+      box.querySelector("[data-chosen]").textContent = ids.length === options.length
+        ? "Grupo completo" : ids.length ? "Selección parcial" : "Sin seleccionar";
       box.querySelector("[data-counter]").textContent = " · " + ids.length + " de " + options.length + (received ? " · " + money(received) : "");
       const contracts = !!box.querySelector("[data-contracts]:checked");
       if (ids.length || contracts) selection[box.dataset.bulk]={stamp:box.dataset.stamp,ids,contracts,modes};

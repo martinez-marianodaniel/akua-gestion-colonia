@@ -24,6 +24,7 @@ from akua.migrations.v015_season_import import upgrade as upgrade_v015
 from akua.migrations.v016_partial_import import upgrade as upgrade_v016
 from akua.migrations.v017_history import upgrade as upgrade_v017
 from akua.migrations.v018_documents import upgrade as upgrade_v018
+from akua.migrations.v019_card_methods import upgrade as upgrade_v019
 from akua.services.profile import ensure_profile_row
 
 MIGRATIONS: tuple[tuple[int, object], ...] = (
@@ -45,6 +46,7 @@ MIGRATIONS: tuple[tuple[int, object], ...] = (
     (16, upgrade_v016),
     (17, upgrade_v017),
     (18, upgrade_v018),
+    (19, upgrade_v019),
 )
 
 
@@ -75,6 +77,8 @@ def upgrade(engine: Engine) -> None:
             preserve_database(connection, 17)
         elif applied and 18 not in applied and len(MIGRATIONS)>=18:
             preserve_database(connection, 18)
+        elif applied and 19 not in applied and len(MIGRATIONS) >= 19:
+            preserve_database(connection, 19)
         for revision, step in MIGRATIONS:
             if revision in applied:
                 continue

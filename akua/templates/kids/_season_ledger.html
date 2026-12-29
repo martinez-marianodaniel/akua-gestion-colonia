@@ -6,24 +6,31 @@
 <article class="card season-ledger" data-season>
   <header class="account-title">
     {% if ledger.annual %}
-    <strong>Temporada completa: una sola cuenta</strong>
+    <strong>Temporada completa: una sola cuenta</strong><span class="quiet">{{ ledger.rows[0].shift_label }}</span>
     {% elif ledger.rows|length == 1 %}
     <strong>{{ ledger.rows[0].period_label }} · {{ ledger.rows[0].shift_label }}</strong>
     {% else %}
     <strong>{{ ledger.name }} · {{ ledger.rows|length }} inscripciones</strong>
     {% endif %}
     {% if ledger.rows|length == 1 %}<span class="badge badge-{{ ledger.rows[0].status_code }}">{{ ledger.rows[0].status_label }}</span>{% endif %}
-    <a href="#inscripciones" class="price-link">Ver o editar el precio en Inscripciones</a>
+    <a href="#inscripciones" class="price-link">{{ icon("edit",15) }} Ver o editar el precio en Inscripciones</a>
   </header>
   {% if ledger.annual %}
   <p class="covered-periods">{{ ledger.periods|map(attribute=0)|join(' · ') }}{% if ledger.owed==0 and not ledger.credit and ledger.periods|length==3 %} · <strong>Los tres meses están cubiertos</strong>{% endif %}</p>
   {% endif %}
+  {% set comparable = ledger.total and ledger.total > 0 and ledger.owed is not none and ledger.owed >= 0
+    and ledger.paid >= 0 and ledger.paid + ledger.owed == ledger.total
+    and not (ledger.unpriced or ledger.unknown or ledger.unpriced_deposit or ledger.pending or ledger.deferred or ledger.credit or ledger.partial) %}
   <dl class="season-totals">
     <div><dt>Precio acordado</dt><dd>{{ ars(ledger.total) if ledger.total != none else 'Sin definir' }}</dd></div>
     <div><dt>{{ 'Seña incluida' if ledger.included else 'Señas abonadas' }}</dt><dd>{{ ars(ledger.included or ledger.deposits) if ledger.included or ledger.deposits else ('Monto desconocido' if ledger.unknown or ledger.unpriced_deposit else 'Sin registrar') }}</dd></div>
     <div><dt>{{ "Pagos con importe registrado" if ledger.unpriced else "Total abonado" }}</dt><dd>{{ 'Monto desconocido' if ledger.unpriced and not ledger.paid else ars(ledger.paid) }}</dd></div>
-    <div class="{{ 'paid' if ledger.owed==0 else 'due' if ledger.owed else '' }}"><dt>Resta pagar</dt><dd>{{ 'Sin deuda' if ledger.unpriced and ledger.owed==0 else ars(ledger.owed) if ledger.owed != none else 'Por determinar' }}</dd></div>
+    <div class="{{ 'paid' if ledger.owed==0 and not ledger.credit else 'due' if ledger.owed and ledger.owed > 0 else '' }}"><dt>Resta pagar</dt><dd>{{ 'Sin deuda' if ledger.unpriced and ledger.owed==0 else ars(ledger.owed) if ledger.owed != none else 'Por determinar' }}</dd></div>
   </dl>
+  {% if comparable %}
+  <progress class="settlement" max="{{ ledger.total }}" value="{{ ledger.paid }}"
+    aria-label="Parte abonada del precio acordado" aria-valuetext="{{ ars(ledger.paid) }} de {{ ars(ledger.total) }}"></progress>
+  {% endif %}
   {% if ledger.unpriced %}
   <p class="admin-note"><strong>Total abonado · Monto desconocido.</strong> Solo se suma a la recaudación el dinero registrado.</p>
   {% elif ledger.pending and not ledger.unknown and not ledger.deferred %}
@@ -110,11 +117,11 @@
       {% endfor %}</div>
       <div class="season-inputs">
         <label class="field">Fecha del cobro *<input type="date" name="fecha" required></label>
-        <label class="field">Medio de pago *<select name="medio" required><option value="">Elegir</option><option value="efectivo">Efectivo</option><option value="mercado_pago">Mercado Pago</option></select></label>
+        <label class="field">Medio de pago *<select name="medio" required><option value="">Elegir</option>{% for key, label in methods %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
       </div>
       <label class="check"><input type="checkbox" name="recibos" value="1"> Emitir un recibo por mes</label>
       <label class="check"><input type="checkbox" name="confirmo" value="1" required> Confirmo que recibí el total seleccionado.</label>
-      <div class="form-actions"><strong>Total a cobrar <output aria-live="polite"></output></strong><button class="btn btn-primary" disabled>Registrar cobro de saldos</button></div>
+      <div class="form-actions"><strong>Total a cobrar <output aria-live="polite"></output></strong><button type="submit" class="btn btn-primary" disabled>Registrar cobro de saldos</button></div>
     </form>
   </details>
   {% endif %}

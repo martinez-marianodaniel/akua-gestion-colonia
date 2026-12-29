@@ -45,7 +45,8 @@ def run(presentacion=False, *, carpeta_fuentes=None, ensayo=False):
     # Bloqueo entre instancias del mismo escritorio durante migraciones y restauración.
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.CreateMutexW.restype = ctypes.c_void_p
-    handle = kernel.CreateMutexW(None, False, "Local\\AKUAGestionColonia")
+    mutex = "Local\\AKUAGestionColonia" + ("Presentacion110" if presentacion else "")
+    handle = kernel.CreateMutexW(None, False, mutex)
     if not handle or ctypes.get_last_error() == 183:
         ctypes.windll.user32.MessageBoxW(None, "Ya hay una ventana de AKUA abierta.", "AKUA", 48)
         return 1
@@ -69,4 +70,7 @@ def launch(presentacion=False, **options):
 
 
 if __name__ == "__main__":
-    launch()
+    if getattr(sys, "frozen", False):
+        launch()
+    else:
+        launch(presentacion=True, carpeta_fuentes=Path(__file__).resolve().parent)

@@ -48,7 +48,7 @@ def load_settings() -> Settings:
     return Settings(
         data_dir=data_dir,
         host=host,
-        port=_port(os.environ.get("AKUA_PORT", "8765")),
+        port=_port(os.environ.get("AKUA_PORT", "8766")),
         testing=os.environ.get("AKUA_TESTING") == "1",
         debug_errors=os.environ.get("AKUA_DEBUG") == "1",
     )

@@ -80,55 +80,7 @@
     });
   }
 
-  const nav = document.querySelector("nav.tabs");
-  if (nav) {
-    const tabs = Array.from(nav.querySelectorAll('[role="tab"]'));
-    history.scrollRestoration = "manual";
-    function selectTab(hash, focus) {
-      const active = tabs.find(t => t.hash === hash) || tabs[0];
-      for (const tab of tabs) {
-        const selected = tab === active;
-        const panel = document.getElementById(tab.getAttribute("aria-controls"));
-        tab.classList.toggle("is-current", selected);
-        tab.setAttribute("aria-selected", String(selected));
-        tab.tabIndex = selected ? 0 : -1;
-        panel.hidden = !selected;
-        panel.classList.toggle("is-open", selected);
-      }
-      if (focus) active.focus({preventScroll:true});
-      // A distintas resoluciones la hoja, el espacio de trabajo o la página desplazan.
-      for (let el = nav.parentElement; el; el = el.parentElement) el.scrollTop = 0;
-      document.scrollingElement.scrollTop = 0;
-    }
-    function activate(tab) {
-      if (!tab.classList.contains("is-current")) {
-        const notice=document.querySelector(".workspace > .banner");
-        if (notice) notice.hidden=true;
-      }
-      if (location.hash !== tab.hash) history.replaceState(history.state, "", tab.hash);
-      selectTab(tab.hash, true);
-    }
-    tabs.forEach((tab, index) => {
-      tab.addEventListener("click", event => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        activate(tab);
-      });
-      tab.addEventListener("keydown", event => {
-        const keys = {ArrowLeft:(index+tabs.length-1)%tabs.length, ArrowRight:(index+1)%tabs.length,
-                      Home:0, End:tabs.length-1, " ":index};
-        if (!Object.hasOwn(keys, event.key)) return;
-        event.preventDefault();
-        activate(tabs[keys[event.key]]);
-      });
-    });
-    function fromUrl() { selectTab(location.hash || "#" + nav.dataset.initial, false); }
-    fromUrl();
-    window.addEventListener("pageshow", fromUrl);
-    window.addEventListener("hashchange", () => {
-      if (location.hash !== "#contenido") fromUrl();
-    });
-  } else if (location.hash) {
+  if (!document.querySelector("nav.tabs") && location.hash) {
     const target = document.getElementById(location.hash.slice(1));
     if (target) target.scrollIntoView({ block: "start" });
   }
@@ -284,8 +236,63 @@
     }
   }
 
+  function configureTutor(block) {
+    const linked = Boolean(block.querySelector("[name$='_guardian_id']").value);
+    const existing = linked && block.dataset.hasPhone === "1";
+    block.querySelector("[data-linked-info]").hidden = !linked;
+    block.querySelector("[data-fill-phone]").hidden = !linked || existing;
+    const check = block.querySelector("[name$='_confirm_phone']");
+    check.disabled = !linked || existing;
+    check.required = !check.disabled;
+    for (const input of block.querySelectorAll("input:not([type=hidden],[type=checkbox])")) {
+      const isPhone = input.hasAttribute("data-contact-phone");
+      input.readOnly = isPhone ? existing : linked;
+      const showAlternate = existing && input.hasAttribute("data-contact-alt");
+      const extra = !showAlternate && !isPhone && !input.name.endsWith("_name") && !input.name.endsWith("_dni");
+      input.disabled = linked && extra;
+      input.closest("label").hidden = linked && extra;
+    }
+    checkPhones(block.querySelector("[data-contact-phone]"));
+  }
+
+  function checkPhones(first) {
+    const second = first.form.elements.namedItem(first.name + "_2");
+    const values = [first, second].filter(field => field && !field.disabled).map(field => field.value.trim());
+    first.required = !first.readOnly && !values[1];
+    const valid = values.some(value => {
+      if (!/^\+?[\d\s()./–-]+(?:\s*(?:int\.?|ext\.?|x)\s*\d+)?$/i.test(value)) return false;
+      const digits = value.split(/int\.?|ext\.?|x/i, 1)[0].replace(/\D/g, "");
+      if (!value.startsWith("+") && !digits.startsWith("00")) return digits.length >= 6;
+      const number = value.startsWith("+") ? digits : digits.slice(2);
+      const minimum = number.startsWith("549") ? 13 : number.startsWith("54") ? 12 : 7;
+      return number.length >= minimum && number.length <= 15;
+    });
+    first.setCustomValidity(!first.readOnly && values.some(Boolean) && !valid
+      ? "Ingresá al menos un teléfono válido. Si usás un prefijo internacional, incluí el número completo." : "");
+  }
+
+  document.querySelectorAll("[data-contact-phone]").forEach(checkPhones);
+  document.addEventListener("input", event => {
+    const input = event.target;
+    if (input.matches("[data-contact-phone]")) checkPhones(input);
+    if (input.matches("[data-contact-alt]")) checkPhones(input.form.elements.namedItem(input.name.slice(0, -2)));
+  });
+
   var tutorList = document.querySelector("[data-tutor-list]");
   if (tutorList) {
+    tutorList.querySelectorAll("[data-tutor-block]").forEach(configureTutor);
+    tutorList.addEventListener("click", event => {
+      if (!event.target.closest("[data-clear-link]")) return;
+      const block = event.target.closest("[data-tutor-block]");
+      block.dataset.hasPhone = "0";
+      for (const input of block.querySelectorAll("input")) {
+        if (input.type === "checkbox") input.checked = false;
+        else input.value = "";
+        input.setCustomValidity("");
+      }
+      configureTutor(block);
+      block.querySelector("[name$='_name']").focus();
+    });
     var nextTutor = 2;
     tutorList.querySelectorAll("[name]").forEach(function (field) {
       var match = field.name.match(/^tutor_(\d+)_/);
@@ -307,7 +314,9 @@
         copy.querySelectorAll(".field-error").forEach(function (error) { error.remove(); });
         var remove = copy.querySelector("[data-quitar-tutor]");
         if (remove) remove.hidden = false;
+        copy.dataset.hasPhone = "0";
         tutorList.appendChild(copy);
+        configureTutor(copy);
       });
     }
     tutorList.addEventListener("click", function (event) {
@@ -326,7 +335,11 @@
         if (!box) return;
         var query = input ? input.value.trim() : "";
         fetch("/tutores/buscar?q=" + encodeURIComponent(query), { headers: { Accept: "text/html" } })
-          .then(function (response) { return response.text(); })
+          .then(function (response) {
+            if (response.redirected) location.assign("/acceso");
+            if (!response.ok || response.redirected) throw new Error();
+            return response.text();
+          })
           .then(function (html) { box.innerHTML = html; })
           .catch(function () { box.textContent = "No se pudo buscar. Probá de nuevo."; });
       });
@@ -345,6 +358,14 @@
         nameField.readOnly = true;
       }
       if (dniField) dniField.value = choice.getAttribute("data-dni") || "";
+      const phone = block.querySelector("[data-contact-phone]");
+      phone.value = (choice.dataset.phone || "").trim();
+      const alternate = block.querySelector("[data-contact-alt]");
+      alternate.value = choice.dataset.phoneAlt || "";
+      block.dataset.hasPhone = phone.value || alternate.value.trim() ? "1" : "0";
+      configureTutor(block);
+      block.querySelector("select").focus();
+      idField.dispatchEvent(new Event("change", {bubbles:true}));
     });
   }
 
@@ -355,7 +376,7 @@
       var nameField = blocks[index].querySelector("[name$='name']");
       var emptyId = !idField || !idField.value;
       var emptyName = !nameField || !nameField.value.trim();
-      if (emptyId && emptyName) return blocks[index];
+      if (emptyId && emptyName && !Array.from(blocks[index].querySelectorAll("input:not([type=checkbox]),select")).some(field => field.value.trim())) return blocks[index];
     }
     return null;
   }
@@ -370,6 +391,29 @@
     };
     if (concept) concept.addEventListener("change", syncConcept);
     syncConcept();
+    // Solo anticipa el saldo de la cuenta elegida. El servidor vuelve a validarlo.
+    const projection = pago.querySelector("[data-after-payment]");
+    if (projection) {
+      const amount = pago.elements.amount;
+      const balance = Number(pago.dataset.saldo);
+      function previewBalance() {
+        const value = leerImporte(amount.value);
+        const valid = Number.isSafeInteger(balance) && Number.isSafeInteger(value) && value > 0;
+        projection.hidden = !valid;
+        projection.classList.toggle("excess", valid && value > balance);
+        if (!valid) {
+          projection.textContent = "";
+        } else if (value > balance) {
+          projection.textContent = "Supera el saldo pendiente.";
+        } else {
+          const left = balance - value;
+          const pesos = Math.floor(left / 100).toLocaleString("es-AR");
+          projection.textContent = "Saldo después del cobro · $ " + pesos + "," + String(left % 100).padStart(2, "0");
+        }
+      }
+      amount.addEventListener("input", previewBalance);
+      previewBalance();
+    }
     var fill = pago.querySelector("[data-completar-saldo]");
     if (fill) {
       fill.addEventListener("click", function () {
@@ -380,6 +424,7 @@
         var centavos = cents % 100;
         var miles = String(pesos).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
         input.value = miles + "," + String(centavos).padStart(2, "0");
+        input.dispatchEvent(new Event("input", {bubbles:true}));
         input.focus();
       });
     }
@@ -401,9 +446,7 @@
       else if (isFinite(max) && parsed > max) message = "Supera el saldo pendiente.";
     }
     var method = form.querySelector("[name=method]");
-    var methodValue = method ? method.value : "";
-    if (!message && methodValue === "debito") message = "El débito todavía no está habilitado.";
-    else if (!message && methodValue !== "efectivo" && methodValue !== "mercado_pago") message = "Elegí el medio de pago.";
+    if (!message && (!method || !method.value || method.selectedOptions[0].disabled)) message = "Elegí el medio de pago.";
     var conceptField = form.querySelector("[name=concept]");
     var conceptValue = conceptField ? conceptField.value : "";
     if (!message && !conceptValue) message = "Elegí el concepto.";
@@ -644,11 +687,11 @@
     var paintFace = function () {
       var picked = choice ? choice.value : "";
       if (!picked) {
-        var token = ((firstName && firstName.value) || "").trim().toLowerCase().split(" ")[0];
-        token = token.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-        if (lists.chico && lists.chico.indexOf(token) >= 0) picked = "chico";
-        else if (lists.chica && lists.chica.indexOf(token) >= 0) picked = "chica";
-        else picked = "neutro";
+        const tokens = (firstName?.value || "").trim().toLowerCase()
+          .normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/);
+        const boy = lists.chico.includes(tokens[0]) && !tokens.some(t => lists.chica.includes(t));
+        const girl = lists.chica.includes(tokens[0]) && !tokens.some(t => lists.chico.includes(t));
+        picked = boy ? "chico" : girl ? "chica" : "neutro";
       }
       document.querySelectorAll("[data-ilustracion]").forEach(function (image) {
         var src = image.getAttribute("src") || "";

@@ -5,10 +5,9 @@
   <a class="back" href="{{ url_for('kids.index', **filters.query()) }}">Volver al listado</a>
   <span class="grow"></span>
   {% if demo_mode %}<span class="pill">Datos de demostración</span>{% endif %}
-  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
 </header>
 <div class="sheet">
-  <div class="sheet-inner">
+  <div class="sheet-inner record">
     <header class="identity card">
       <div class="identity-photo">
         <form class="photo-form" method="post" action="{{ url_for('records.upload_photo', person_id=kid.id) }}" enctype="multipart/form-data" data-drop data-vigilar>
@@ -51,7 +50,7 @@
       <div class="identity-copy">
         <p class="legajo-kicker">Legajo {{ kid.id }}</p>
         <h1>{{ kid.display_name }}</h1>
-        <p>{% if kid.age_label %}{{ kid.age_label }} · {% endif %}{{ kid.groups_label }}</p>
+        <p class="id-line">{% if kid.age_label %}{{ kid.age_label }} · {% endif %}{{ kid.groups_label }}{% if not kid.dni_incomplete %} · DNI {{ kid.dni_label }}{% endif %}</p>
         <div class="badges">
           {% if kid.dni_incomplete %}<span class="badge badge-incompleto">DNI incompleto</span>{% endif %}
           {% if kid.record_status == "baja" %}<span class="badge badge-baja">{{ kid.record_label }}</span>{% endif %}
@@ -82,11 +81,11 @@
     </form>
     {% endfor %}
     <nav class="tabs" role="tablist" data-initial="{{ initial_tab }}" aria-label="Secciones del legajo">
-      <a href="#datos" role="tab" id="tab-datos" aria-controls="datos" aria-selected="true" class="is-current">Datos personales</a>
-      <a href="#inscripciones" role="tab" id="tab-inscripciones" aria-controls="inscripciones" aria-selected="false" tabindex="-1">Inscripciones</a>
-      <a href="#pagos" role="tab" id="tab-pagos" aria-controls="pagos" aria-selected="false" tabindex="-1">Pagos</a>
-      <a href="#ficha" role="tab" id="tab-ficha" aria-controls="ficha" aria-selected="false" tabindex="-1">Ficha médica</a>
-      <a href="#documentos" role="tab" id="tab-documentos" aria-controls="documentos" aria-selected="false" tabindex="-1">Documentación</a>
+      <a href="#datos" role="tab" id="tab-datos" aria-controls="datos" aria-selected="true" class="is-current">{{ icon('user') }}Datos personales</a>
+      <a href="#inscripciones" role="tab" id="tab-inscripciones" aria-controls="inscripciones" aria-selected="false" tabindex="-1">{{ icon('calendar') }}Inscripciones</a>
+      <a href="#pagos" role="tab" id="tab-pagos" aria-controls="pagos" aria-selected="false" tabindex="-1">{{ icon('pay') }}Pagos</a>
+      <a href="#ficha" role="tab" id="tab-ficha" aria-controls="ficha" aria-selected="false" tabindex="-1">{{ icon('medical') }}Ficha médica</a>
+      <a href="#documentos" role="tab" id="tab-documentos" aria-controls="documentos" aria-selected="false" tabindex="-1">{{ icon('docs') }}Documentación</a>
     </nav>
 
     <div class="sheet-body">

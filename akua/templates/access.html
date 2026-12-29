@@ -3,16 +3,29 @@
 <link rel="icon" href="/static/favicon.svg">
 <title>Acceso · AKUA</title>
 <script src="/static/js/theme.js"></script>
-<link rel="stylesheet" href="/static/css/tokens.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<link rel="stylesheet" href="/static/css/tokens.css"><link rel="stylesheet" href="/static/css/app.css">
+<link rel="stylesheet" href="/static/css/office.css?v={{ app_version }}">
+<script src="/static/js/office.js?v={{ app_version }}" defer></script></head>
 <body class="gate">
-<form method="post" class="safe-card">
-<img src="/static/marca-akua.png" alt="AKUA" width="82">
-<p>{{ environment_label }} · {{ season_label }} · v{{ app_version }}</p>
-<h1>{{ 'Creá tu contraseña' if first else 'Ingresá a AKUA' }}</h1>
-<input type="hidden" name="csrf" value="{{ csrf_token }}">
-{% if first %}<p>Usá 12 caracteres o más. Guardala en un lugar seguro. No hay recuperación por correo.</p>{% endif %}
-{% if error %}<p role="alert">{{ error }}</p>{% endif %}
-<label>Contraseña *<input autofocus required type="password" name="clave" {% if first %}minlength="12"{% endif %} autocomplete="{{ 'new-password' if first else 'current-password' }}"></label>
-{% if first %}<label>Repetí la contraseña *<input required type="password" name="repetir" minlength="12" autocomplete="new-password"></label>{% endif %}
-<button>{{ 'Crear e ingresar' if first else 'Ingresar' }}</button>
-</form></body></html>
+{% from '_icons.html' import icon %}
+<main class="welcome">
+  <div class="summer">
+    <div class="club"><img src="/static/marca-akua.png" alt="AKUA" width="76"><div><strong>AKUA</strong><p>Gestión de Colonia</p></div></div>
+    {% include "_pool.html" %}
+  </div>
+  <form method="post" class="safe-card">
+    <p class="season-label">{{ icon('wave',22) }}{{ season_label }}</p>
+    <h1>{{ 'Creá tu contraseña' if first else 'Ingresá a AKUA' }}</h1>
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    {% if first %}<p class="gate-help">Usá 12 caracteres o más. Guardala en un lugar seguro. No hay recuperación por correo.</p>
+    {% else %}<p class="gate-help">Ingresá tu contraseña para acceder a los legajos de la colonia.</p>{% endif %}
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    <label>Contraseña *<input autofocus required type="password" name="clave" {% if first %}minlength="12"{% endif %} autocomplete="{{ 'new-password' if first else 'current-password' }}"></label>
+    {% if first %}<label>Repetí la contraseña *<input required type="password" name="repetir" minlength="12" autocomplete="new-password"></label>{% endif %}
+    <label class="reveal"><input type="checkbox" data-reveal-password>Mostrar contraseña</label>
+    <button type="submit">{{ 'Crear e ingresar' if first else 'Ingresar' }} {{ icon('go') }}</button>
+    <p class="gate-meta">{{ icon('lock',15) }}{{ environment_label }} · v{{ app_version }}</p>
+  </form>
+</main>
+<button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+</body></html>

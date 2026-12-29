@@ -1,4 +1,4 @@
-<div class="choice" {% if reveal %}data-reveal="{{ reveal }}" data-target="{{ target }}"{% endif %}>
+<div class="choice" role="group" aria-label="{{ label }}" {% if reveal %}data-reveal="{{ reveal }}" data-target="{{ target }}"{% endif %}>
   <span class="field-line">{{ label }}</span>
   <span class="tri">
     <label><input type="radio" name="{{ name }}" value="sin_informar" {% if current == 'sin_informar' %}checked{% endif %}> Sin informar</label>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import threading
 from pathlib import Path
 
@@ -41,7 +42,7 @@ _SHIRTS = (
 )
 
 
-def ensure_avatar(data_dir: Path, person_id: int, kind: str) -> Path:
+def ensure_avatar(data_dir: Path, person_id: int, kind: str, illustration: str) -> Path:
     if kind not in {"mini", "legajo"}:
         raise ValueError(kind)
     root = (data_dir / "fotos").resolve()
@@ -52,7 +53,13 @@ def ensure_avatar(data_dir: Path, person_id: int, kind: str) -> Path:
     mini = folder / "mini.png"
     with _lock:
         if not full.exists():
-            _render(full, 800, person_id)
+            if illustration not in {"chico.png", "chica.png", "neutro.png"}:
+                raise ValueError("ilustración")
+            folder.mkdir(parents=True, exist_ok=True)
+            source = Path(__file__).resolve().parents[1] / "static" / "avatares" / illustration
+            temporary = full.with_suffix(".tmp")
+            shutil.copyfile(source, temporary)
+            temporary.replace(full)
         if kind == "mini" and not mini.exists():
             with Image.open(full) as image:
                 image.resize((96, 96), Image.Resampling.LANCZOS).save(mini, "PNG")

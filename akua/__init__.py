@@ -10,7 +10,7 @@ from akua.csrf import install_csrf
 from akua.extensions import db_session, init_engine
 from akua.http import install_http
 
-__version__ = "1.0.4"
+__version__ = "1.1.0"
 
 
 def create_app() -> Flask:

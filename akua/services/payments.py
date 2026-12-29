@@ -160,10 +160,8 @@ def validate_payment(form, enrollment: Enrollment) -> tuple[dict, dict[str, str]
         if paid_on is None and "paid_on" not in errors:
             errors["paid_on"] = "Indicá la fecha del pago."
     method = posted["method"]
-    if method == "debito":
-        errors["method"] = "El débito todavía no está habilitado."
-    elif method not in METHOD_LABELS:
-        errors["method"] = "Elegí efectivo o Mercado Pago."
+    if method not in METHOD_LABELS:
+        errors["method"] = "Elegí un medio de pago válido."
     concept = posted["concept"]
     detail = " ".join(posted["concept_detail"].split())
     if concept not in CONCEPT_LABELS:

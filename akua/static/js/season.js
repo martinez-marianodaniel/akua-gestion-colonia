@@ -9,7 +9,7 @@ document.querySelectorAll("form[data-sum]").forEach(form => {
     const cents = chosen.reduce((sum, input) => sum + BigInt(input.dataset.cents), 0n);
     const pesos = (cents / 100n).toLocaleString("es-AR");
     form.querySelector("output").textContent = "$ " + pesos + "," + String(cents % 100n).padStart(2,"0");
-    form.querySelector("button").disabled = !chosen.length;
+    form.querySelector("button[type=submit]").disabled = !chosen.length;
     if (all) {
       all.checked = chosen.length === options.length;
       all.indeterminate = chosen.length > 0 && !all.checked;

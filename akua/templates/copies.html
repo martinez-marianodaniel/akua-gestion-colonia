@@ -7,15 +7,15 @@
 <h1>Copias de seguridad</h1>
 {% if message %}<p class="banner" role="status">{{ message }}</p>{% endif %}
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-<section class="card backup-status">
-  <h2>Última copia creada y verificada</h2>
+<section class="card backup-status{% if not last or last.old %} backup-due{% endif %}">
+  <h2>{{ icon("docs") }} {{ "Última copia creada y verificada" if last else "Primera copia de seguridad" }}</h2>
   {% if last %}<p>{{ last.date }} · {{ last.dest }}</p>{% endif %}
   {% if not last or last.old %}<p class="note">No hay una copia de seguridad reciente. Al terminar el día, guardá una copia en otro disco.</p>{% endif %}
 </section>
 {% if not desktop %}<p class="quiet">En el navegador podés elegir carpetas y archivos .akua de esta PC. En la aplicación de escritorio se abre una ventana de Windows.</p>{% endif %}
 <div class="safe-grid">
 <form method="post" class="safe-card">
-  <h2>Crear una copia</h2>
+  <h2>{{ icon("shield",21) }} Crear una copia</h2>
   <p class="quiet">Incluye legajos, pagos, respuestas, historial y adjuntos. Guardá la clave aparte. La vas a necesitar para recuperar la copia.</p>
   <input type="hidden" name="csrf" value="{{ csrf_token }}">
   <label>Destino en otro disco *<input readonly name="ruta" placeholder="Sin carpeta seleccionada"></label>
@@ -25,7 +25,7 @@
   <button class="btn btn-primary" name="accion" value="crear" disabled>Crear y verificar</button>
 </form>
 <form method="post" class="safe-card">
-  <h2>Verificar o recuperar</h2>
+  <h2>{{ icon("backup",21) }} Verificar o recuperar</h2>
   <input type="hidden" name="csrf" value="{{ csrf_token }}">
   <label>Archivo de la copia *<input readonly name="ruta" value="{{ verified }}" placeholder="Sin archivo seleccionado"></label>
   <button class="btn" type="button" data-elegir="archivo">Elegir copia .akua</button>

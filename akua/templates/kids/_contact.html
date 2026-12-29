@@ -1,0 +1,39 @@
+{% from '_icons.html' import icon %}
+{% macro contact(tutor, person_id, quick=false) %}
+  <div class="guardian" data-guardian="{{ tutor.id }}">
+    <div class="contact-owner">
+      <strong>{{ tutor.full_name }}</strong>
+      <div class="quiet">{{ tutor.relationship_label }} · {{ 'Contacto principal' if tutor.is_primary else 'Secundario' }}</div>
+      {% if not quick %}
+        {% if tutor.dni_label %}<div class="quiet">DNI {{ tutor.dni_label }}</div>{% endif %}
+        {% if tutor.occupation %}<div class="quiet">{{ tutor.occupation }}</div>{% endif %}
+        {% if tutor.shared_with %}<div class="quiet">También en: {{ tutor.shared_with|join(", ") }}</div>{% endif %}
+      {% endif %}
+    </div>
+    <div class="contact-list" data-contact-url="{{ url_for('kids.contact', person_id=person_id, guardian_id=tutor.id) }}" data-csrf="{{ csrf_token }}">
+      {% set first = tutor.phone_1 if tutor.phone_1 != "Sin informar" else "" %}
+      {% if not (first or "")|trim and not (tutor.phone_2 or "")|trim %}
+        <span class="missing-contact">{{ icon('phone',15) }} Teléfono pendiente</span>
+      {% endif %}
+      {% for field, value in [('phone_1', first), ('phone_2', tutor.phone_2), ('email', tutor.email)] if (value or '')|trim %}
+        {% set mail = field == 'email' %}
+        {% set title = ('Escribir correo a ' if mail else 'Abrir WhatsApp con ') ~ tutor.full_name ~ ' · ' ~ value %}
+        <div class="contact-row">
+          <span>{{ value }}</span>
+          {% if tutor.channels.get(field) %}
+          <button type="button" class="contact-action" data-direct="{{ field }}" data-destination="{{ tutor.channels[field] }}"
+                  title="{{ title }}" aria-label="{{ title }}">
+            {{ icon('mail' if mail else 'whatsapp',17) }}<span>{{ 'Correo' if mail else 'WhatsApp' }}</span>
+          </button>
+          {% elif field in tutor.channels %}
+          <small>Mismo número</small>
+          {% else %}
+          <small>{{ 'Correo inválido' if mail else 'Revisá el número' }}</small>
+          {% endif %}
+        </div>
+      {% endfor %}
+      {% if not tutor.email|trim %}<span class="contact-missing">{{ icon('mail',15) }} Sin correo</span>{% endif %}
+      <span class="contact-status" role="status"></span>
+    </div>
+  </div>
+{% endmacro %}

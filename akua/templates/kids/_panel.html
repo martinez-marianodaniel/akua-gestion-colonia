@@ -1,5 +1,7 @@
+{% from '_icons.html' import icon %}
+{% set detail = url_for('kids.detail', person_id=kid.id, **filters.query()) %}
 <article class="panel-card">
-  <p class="eyebrow">Vista rápida</p>
+  <div class="panel-heading"><p class="eyebrow">{{ icon('eye') }} Vista rápida</p><span>Legajo {{ kid.id }}</span></div>
   <div class="panel-id">
     {% if kid.has_photo %}
     <img src="{{ url_for('media.portrait', person_id=kid.id, kind='legajo') }}" alt="{{ kid.photo_alt }}" width="148" height="168">
@@ -10,11 +12,31 @@
     {% endif %}
     <div>
       <h2>{{ kid.display_name }}</h2>
-      <p>{{ kid.groups_label }}</p>
+      <p>{% if kid.age_label %}{{ kid.age_label }} · {% endif %}{{ kid.groups_label }}</p>
       {% if kid.record_status == "baja" %}<p><span class="badge badge-baja">De baja</span></p>{% endif %}
     </div>
   </div>
-  <p><span class="badge badge-{{ 'recibida' if kid.medical_code=='recibida' else 'no_entregada' }}">{{ 'Documento firmado recibido' if kid.medical_code=='recibida' else 'Documento firmado pendiente' }}</span>{% if kid.medical_content_label %} <span class="badge badge-incompleto">{{ kid.medical_content_label }}</span>{% endif %}</p>
+  <a class="btn btn-primary" href="{{ detail }}">Abrir legajo {{ icon("go",17) }}</a>
+  <div class="quick-links">
+    <a class="btn" href="{{ detail }}#pagos">{{ icon("pay",17) }}Pagos</a>
+    <a class="btn" href="{{ detail }}#ficha">{{ icon("medical",17) }}Ficha médica</a>
+  </div>
+  {% if kid.guardians %}
+  <div class="tutor-block">
+    {% from 'kids/_contact.html' import contact with context %}
+    {{ contact(kid.guardians[0], kid.id, quick=true) }}
+    {% if kid.guardians|length > 1 %}
+    <details class="other-guardians">
+      <summary>Otros tutores ({{ kid.guardians|length - 1 }})</summary>
+      {% for tutor in kid.guardians[1:] %}{{ contact(tutor, kid.id, quick=true) }}{% endfor %}
+    </details>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="tutor-block">Sin tutor cargado.</p>
+  {% endif %}
+  {% if kid.match_hint %}<p class="match-hint">{{ kid.match_hint }}</p>{% endif %}
+  <section class="panel-block"><h3><a href="{{ detail }}#inscripciones">{{ icon("calendar",16) }} Inscripciones {{ icon("go",14) }}</a></h3>
   {% if kid.enrollments %}
   <ul class="enroll-mini">
     {% for en in kid.enrollments %}
@@ -22,6 +44,7 @@
       <span>{{ en.period_label }} · {{ en.shift_label }}</span>
       <span><span class="badge badge-{{ en.status_code }}">{{ en.status_label }}</span></span>
       <span class="money">Saldo {{ en.balance_label }}</span>
+      <a class="period-link" href="{{ url_for('kids.detail',person_id=kid.id,inscripcion=en.id,**filters.query()) }}#pagos">Ver cuenta {{ icon("go",14) }}</a>
     </li>
     {% endfor %}
   </ul>
@@ -35,15 +58,8 @@
   {% else %}
   <p class="tutor-block">Sin inscripción todavía.</p>
   {% endif %}
-  {% if kid.guardians %}
-  <div class="tutor-block">
-    <span class="quiet">Contacto principal · {{ kid.guardians[0].relationship_label }}</span>
-    <strong>{{ kid.guardians[0].full_name }}</strong>
-    <p>{{ kid.guardians[0].phone_1 }}</p>
-  </div>
-  {% else %}
-  <p class="tutor-block">Sin tutor cargado.</p>
-  {% endif %}
-  {% if kid.match_hint %}<p class="match-hint">{{ kid.match_hint }}</p>{% endif %}
-  <a class="btn btn-primary" href="{{ url_for('kids.detail', person_id=kid.id, **filters.query()) }}">Abrir legajo</a>
+  </section>
+  <section class="panel-block"><h3><a href="{{ detail }}#documentos">{{ icon("docs",16) }} Documentación {{ icon("go",14) }}</a></h3>
+  <p><span class="badge badge-{{ 'recibida' if kid.medical_code=='recibida' else 'no_entregada' }}">{{ 'Documento firmado recibido' if kid.medical_code=='recibida' else 'Documento firmado pendiente' }}</span>{% if kid.medical_content_label %} <span class="badge badge-incompleto">{{ kid.medical_content_label }}</span>{% endif %}</p>
+  </section>
 </article>

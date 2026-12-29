@@ -26,10 +26,14 @@
   {% set cuenta = kid.enrollments|selectattr('id', 'equalto', cuenta_id)|first %}
   {% if ledger.rows|length > 1 %}
   <nav class="account-switch" aria-label="Inscripción de esta cuenta">
+    <strong>Cuenta activa</strong>
     {% for en in ledger.rows %}
     <a href="{{ url_for('kids.detail', person_id=kid.id, inscripcion=en.id, **filters.query()) }}#pagos" {% if en.id == cuenta.id %}aria-current="true"{% endif %}>{{ en.period_label }} · {{ en.shift_label }}</a>
     {% endfor %}
   </nav>
+  {% endif %}
+  {% if not payment_errors and cuenta.balance_cents == 0 and cuenta.id not in ledger.unknown and not ledger.deferred and not ledger.pending and cuenta.id not in ledger.unpriced %}
+  <p class="balance-clear">{{ icon("check") }} Inscripción abonada · {{ cuenta.period_label }}</p>
   {% endif %}
   <div class="payment-layout">
   {% if ledger.deferred %}<details {% if payment_errors %}open{% endif %}><summary>Ver la cuenta o registrar otro pago</summary>{% endif %}
@@ -39,7 +43,7 @@
   <div class="pay-admin"{% if not mostrar_form and saldo==0 and cuenta.id not in ledger.unknown %} hidden{% endif %}>
     {% if mostrar_form %}
     <details class="card season-action register-payment" open>
-    <summary>Registrar un pago · {{ cuenta.period_label }}</summary>
+    <summary>{{ icon('pay') }} Registrar un pago · {{ cuenta.period_label }}</summary>
     <form class="pay-form" method="post" action="{{ url_for('payments.create_payment', person_id=kid.id) }}" data-pago data-vigilar {% if saldo is not none %}data-saldo="{{ saldo }}"{% endif %}>
       {% include "kids/_hidden_filters.html" %}
       <input type="hidden" name="csrf" value="{{ csrf_token }}">
@@ -50,7 +54,7 @@
       {% if payment_errors.get('client_key') %}<p class="field-error" role="alert">{{ payment_errors.client_key }}</p>{% endif %}
       <div class="form-grid compact">
         <label class="field"><span class="field-line">Importe recibido <abbr class="req" title="Obligatorio">*</abbr></span>
-          <input name="amount" inputmode="decimal" autocomplete="off" required value="{{ payment_form.amount }}">
+          <input name="amount" placeholder="0,00" inputmode="decimal" autocomplete="off" required value="{{ payment_form.amount }}">
           {% if payment_errors.get('amount') %}<span class="field-error">{{ payment_errors.amount }}</span>{% endif %}
         </label>
         <label class="field"><span class="field-line">Fecha <abbr class="req" title="Obligatorio">*</abbr></span>
@@ -60,9 +64,9 @@
         <label class="field"><span class="field-line">Medio <abbr class="req" title="Obligatorio">*</abbr></span>
           <select name="method" required>
             <option value="">Elegir</option>
-            <option value="efectivo" {% if payment_form.method == 'efectivo' %}selected{% endif %}>Efectivo</option>
-            <option value="mercado_pago" {% if payment_form.method == 'mercado_pago' %}selected{% endif %}>Mercado Pago</option>
-            <option value="debito" disabled>Débito (pendiente de confirmación)</option>
+            {% for key, label in methods %}
+            <option value="{{ key }}" {% if payment_form.method == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
           </select>
           {% if payment_errors.get('method') %}<span class="field-error">{{ payment_errors.method }}</span>{% endif %}
         </label>
@@ -82,24 +86,25 @@
           <input name="concept_detail" maxlength="120" value="{{ payment_form.concept_detail }}" autocomplete="off">
           {% if payment_errors.get('concept_detail') %}<span class="field-error">{{ payment_errors.concept_detail }}</span>{% endif %}
         </label>
-        <label class="field{% if not saldo or saldo <= 0 %} wide{% endif %}"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span>
+        <label class="field{% if not saldo or saldo <= 0 or cuenta.id in ledger.unknown or ledger.deferred or ledger.pending %} wide{% endif %}"><span class="field-line">Observaciones <span class="opt">(opcional)</span></span>
           <textarea name="notes" maxlength="500" rows="1">{{ payment_form.notes }}</textarea>
           {% if payment_errors.get('notes') %}<span class="field-error">{{ payment_errors.notes }}</span>{% endif %}
         </label>
-        {% if saldo and saldo > 0 %}
-        <div class="pay-fill"><button class="btn btn-small" type="button" data-completar-saldo="{{ saldo }}">Abonar saldo restante</button></div>
+        {% if saldo and saldo > 0 and cuenta.id not in ledger.unknown and not ledger.deferred and not ledger.pending %}
+        <div class="pay-fill"><button class="btn btn-small" type="button" data-completar-saldo="{{ saldo }}">{{ icon("pay",16) }} Abonar saldo restante</button></div>
         {% endif %}
       </div>
       <div class="form-actions">
         <label class="check"><input type="checkbox" name="emitir" value="1" {% if payment_form.emitir == '1' %}checked{% endif %}> Generar recibo</label>
-        <button class="btn btn-primary" type="submit">Registrar cobro</button>
+        <button class="btn btn-primary" type="submit">{{ icon('check') }} Registrar cobro</button>
       </div>
+      {% if saldo and saldo > 0 and cuenta.id not in ledger.unknown and not ledger.deferred and not ledger.pending %}
+      <output class="after-payment" data-after-payment hidden aria-live="polite"></output>
+      {% endif %}
     </form></details>
     {% elif saldo == 0 and cuenta.id in ledger.unknown %}
     <p class="note">Pago por verificar antes de cerrar la cuenta.</p>
-    {% elif saldo == 0 %}
-    <span class="sr-only">Inscripción abonada</span>
-    {% else %}
+    {% elif saldo != 0 %}
     <div class="card pay-settled">
       <h3>No se puede registrar otro pago</h3>
       <p>Lo abonado supera el precio acordado. La anulación deja el movimiento en el historial y vuelve a calcular el saldo.</p>

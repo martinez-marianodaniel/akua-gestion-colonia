@@ -109,7 +109,7 @@ def find_guardians(session, full_name: str, phones: list[str | None], *, exclude
                 {
                     "id": guardian.id,
                     "full_name": guardian.full_name,
-                    "phone": guardian.phone_1 or "Sin informar",
+                    "phone": guardian.phone_1 or guardian.phone_2 or "Sin informar",
                     "reason": ", ".join(reasons),
                 }
             )

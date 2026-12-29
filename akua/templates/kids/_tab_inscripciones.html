@@ -1,7 +1,7 @@
 <section aria-labelledby="inscripciones-titulo">
   <div class="section-row">
     <h2 class="section-title" id="inscripciones-titulo">Inscripciones</h2>
-    <a class="btn btn-primary" href="{{ url_for('records.new_enrollment', person_id=kid.id, **filters.query()) }}">Nueva inscripción</a>
+    <a class="btn btn-primary" href="{{ url_for('records.new_enrollment', person_id=kid.id, **filters.query()) }}">{{ icon('plus') }}Nueva inscripción</a>
   </div>
   {% for item in kid.pending_imports or [] %}
   <div class="warn-box">
@@ -18,6 +18,19 @@
     {% for sid, entry in ledger.seasons.items() %}<a href="{{ url_for('kids.detail',person_id=kid.id,inscripcion=entry[1],**filters.query()) }}#inscripciones" {% if sid==ledger.id %}aria-current="true"{% endif %}>{{ entry[0] }}</a>{% endfor %}
   </nav>
   {% endif %}
+  <div class="coverage">
+    <div>{{ icon('calendar',19) }}
+      <strong>{% if ledger.annual %}Temporada completa · Una cuenta{% elif ledger.monthly and ledger.rows|length > 1 %}{{ ledger.rows|length }} mensualidades{% elif ledger.monthly %}Mes individual{% else %}Períodos contratados{% endif %}</strong>
+    </div>
+    <ul aria-label="Períodos contratados">
+      {% if ledger.annual %}
+      {% for period, amount in ledger.periods %}<li>{{ period }}</li>{% endfor %}
+      {% else %}
+      {% for e in ledger.rows %}<li>{{ e.period_label }}</li>{% endfor %}
+      {% endif %}
+    </ul>
+    {% if ledger.annual %}<span>{{ "Temporada abonada · Meses cubiertos" if ledger.owed==0 and not ledger.credit else "Asistencia de temporada" }}</span>{% endif %}
+  </div>
   {% if ledger.rows|length>1 %}
   {% include 'kids/_price_editor.html' %}
   {% endif %}
@@ -39,16 +52,15 @@
       <button class="btn btn-primary">Unificar estos meses</button>
     </form>
   </details>
-  {% elif ledger.annual %}<p class="note">{{ "Temporada abonada · Meses cubiertos" if ledger.owed==0 and not ledger.credit else "Asistencia de temporada" }} · {{ ledger.periods|map(attribute=0)|join(' · ') }}</p>
-{% endif %}
+  {% endif %}
   <div class="enroll-grid">
     {% for en in ledger.rows %}
     <article class="card enroll term-card">
       <header class="enroll-head">
-        <h3>{{ en.period_label }}</h3>
+        <h3>{{ icon("calendar",19) }} {{ en.period_label }}</h3>
         <span class="badge badge-{{ en.status_code }}">{{ 'Pago por verificar' if ledger.deferred else en.status_label }}</span>
       </header>
-      <p class="enroll-sub">Grupo {{ en.group_label }} · Turno {{ en.shift_label }} · Modalidad {{ en.modality_label }}</p>
+      <p class="enroll-sub"><span>Grupo <b>{{ en.group_label }}</b></span><span>Turno <b>{{ en.shift_label }}</b></span><span>Modalidad <b>{{ en.modality_label }}</b></span></p>
       {% if en.dates_label %}<p class="quiet">Fechas: {{ en.dates_label }}</p>{% else %}<p class="quiet">Sin fechas particulares.</p>{% endif %}
       {% if en.date_note %}<p class="warn-box">{{ en.date_note }}</p>{% endif %}
       {% if en.notes %}<details><summary>Observaciones</summary><p class="callout">{{ en.notes }}</p></details>{% endif %}
@@ -62,7 +74,7 @@
       {% if ledger.rows|length==1 %}
   {% include 'kids/_price_editor.html' %}
       {% endif %}
-      <p class="form-actions"><a class="btn btn-primary" href="{{ url_for('kids.detail',person_id=kid.id,inscripcion=en.id,**filters.query()) }}#pagos">Ver pagos</a><a class="btn" href="{{ url_for('records.edit_enrollment', person_id=kid.id, enrollment_id=en.id, **filters.query()) }}">Editar inscripción</a></p>
+      <p class="form-actions"><a class="btn btn-primary" href="{{ url_for('kids.detail',person_id=kid.id,inscripcion=en.id,**filters.query()) }}#pagos">{{ icon('pay',16) }}Ver pagos</a><a class="btn" href="{{ url_for('records.edit_enrollment', person_id=kid.id, enrollment_id=en.id, **filters.query()) }}">Editar inscripción</a></p>
     </article>
     {% endfor %}
   </div>

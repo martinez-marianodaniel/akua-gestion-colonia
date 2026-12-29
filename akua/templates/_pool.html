@@ -1,0 +1,40 @@
+<svg class="pool" viewBox="0 0 480 480" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="var(--sky)"/><stop offset="1" stop-color="var(--horizon)"/></linearGradient>
+    <linearGradient id="water" x2=".32" y2="1"><stop stop-color="var(--water)"/><stop offset="1" stop-color="var(--deep)"/></linearGradient>
+    <pattern id="tiles" patternUnits="userSpaceOnUse" width="24" height="16"><path d="M0 0h24v16" stroke="#ffffff" stroke-opacity=".38" fill="none"/></pattern>
+    <g id="tree"><path d="M0 0Q-27 0-19-43Q-6-124 9-88Q20-64 21-29Q24 4 0 0" fill="currentColor"/><path d="M0 14v-63m0 35L11-32M0-27l-9-12" fill="none" stroke="#103557" stroke-width="3"/></g>
+    <g id="buoy"><rect width="30" height="12" rx="6" fill="#f8ffff"/><rect width="15" height="12" rx="5" fill="#fa7351"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h480v300H0z"/>
+  <circle cx="344" cy="165" r="68" fill="var(--sun)"/>
+  <g fill="#fff" opacity=".68"><path d="M39 165h122q-5-18-31-15-13-37-42-18-7 5-8 15-32-5-41 18"/><path d="M240 122h75q-12-14-29-9-14-24-30 1-11-2-16 8"/></g>
+  <path d="M0 221Q75 178 143 222T300 226T480 184V295H0" fill="var(--hill)"/>
+  <g color="#087794"><use href="#tree" x="139" y="252"/><use href="#tree" x="439" y="244"/></g>
+  <g color="#125881"><use href="#tree" x="15" y="241"/><use href="#tree" x="98" y="244"/><use href="#tree" x="465" y="255"/></g>
+  <path d="M0 234q35-51 81-10 36-15 57 9 24-22 47 2 34-20 63 5 49-31 99-10 51-38 88-8 28-30 55-10v58H0" fill="#083e62"/>
+  <path d="M0 242h480v30H0z" fill="#d4f1ee"/><path d="M0 250h480v20H0z" fill="#097bad"/><path d="M0 250h480v20H0z" fill="url(#tiles)"/>
+  <path d="M0 264h480v216H0z" fill="url(#water)"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M-30 33Q209 168 510 30" stroke="#164966" stroke-width="2"/>
+    <path d="M3 50l6 37 23-25M173 97l13 33 19-32M344 89l20 31 12-38" fill="#f56946"/>
+    <path d="M44 67l7 36 24-26M216 99l15 33 17-34M387 79l21 29 10-38" fill="#fff"/>
+    <path d="M86 80l8 36 23-28M259 98l17 32 15-35M429 66l23 28 8-39" fill="#087cb9"/>
+    <path d="M129 90l10 34 21-29M301 94l19 33 13-37" fill="#ffcb50"/>
+    <path d="M0 360l480-89M0 481l480-188M248 495l232-166" stroke="#014783" stroke-width="14" opacity=".53"/>
+    <path d="M133 275h45m6 0h20m15 11h64m-69 10h21m-53 6h36m116-28h76m-49 10h69m-131 41h44m-62 5h18m39 41h58m-38 8h55m-295 14h28m57-34h54m142 63h82m-94 9h38m-202 9h23m79 8h17" stroke="#c2fffc" stroke-width="4" opacity=".75"/>
+    <path d="M0 399l480-118" stroke="#164577" stroke-width="3"/>
+    <g transform="translate(-15 396) rotate(-14)">
+      {% for i in range(17) %}<use href="#buoy" x="{{ i*30 }}"/>{% endfor %}
+    </g>
+    <path d="M89 500l400-191" stroke="#e6fcff" stroke-width="13" stroke-dasharray="11 6"/>
+    <path d="M89 500l400-191" stroke="#ffb631" stroke-width="13" stroke-dasharray="11 23"/>
+    <path d="M0 470l193-206" stroke="#fff" stroke-linecap="butt" stroke-width="80"/><path d="M0 470l193-206" stroke="#074d79" stroke-width="13" stroke-dasharray="3 5"/>
+    <path d="M0 264h180L0 470" fill="#f0c596"/>
+    <path d="M0 320h131M0 392h72M52 264 0 356M112 264 0 427" stroke="#fff3dd" stroke-width="2"/>
+    <path d="M33 376v-82q0-29 29-29t29 29v42m-10 37v-78q0-25 26-25t26 25v62" stroke="#124971" stroke-width="11"/>
+    <path d="M31 374v-82q0-29 29-29t29 29v42m-10 37v-78q0-25 26-25t26 25v62" stroke="#f3fcff" stroke-width="6"/>
+    <path d="M91 316l39 6m-42 15 42 7" stroke="#eaeff3" stroke-width="6"/>
+    <path d="M82 365h28m10 0h33M30 384h16" stroke="#b6f8ff" stroke-width="5"/>
+  </g>
+</svg>

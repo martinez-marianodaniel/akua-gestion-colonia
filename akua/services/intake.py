@@ -574,7 +574,7 @@ def reconcile_cell(session: Session, cell_id: int, form, *, reviewed_deposit=Non
         return "La fecha del pago no es válida."
     method = (form.get("method") or "").strip()
     if method not in METHOD_LABELS and (method or not reviewed_deposit):
-        return "Elegí efectivo o Mercado Pago. Una transferencia no se asume sola."
+        return "Elegí un medio de pago válido. Una transferencia no se asume sola."
     concept = (form.get("concept") or "").strip()
     detail = " ".join((form.get("concept_detail") or "").split())
     if concept not in CONCEPT_LABELS:

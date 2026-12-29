@@ -14,6 +14,7 @@ from akua.services.cleaning import (
     blank_tutor_block,
     collect_tutors,
     posted_tutor_blocks,
+    primary_phone_error,
     validate_enrollment,
     validate_person,
     validate_tutor,
@@ -43,7 +44,7 @@ from akua.services.people import (
 )
 from akua.services.photos import PhotoError, prepare_portrait, remove_portrait, restore_portrait, swap_portrait
 from akua.services.roster import current_filters
-from akua.services.tutors import add_link, linked_ids, search_unlinked, unlink, update_link
+from akua.services.tutors import add_link, complete_missing_phone, linked_ids, search_unlinked, unlink, update_link
 from akua.text_norm import compact_alnum
 
 bp = Blueprint("records", __name__)
@@ -79,6 +80,34 @@ def create_kid():
     tutors, tutor_errors = collect_tutors(request.form)
     errors.update(tutor_errors)
     _claim_tutor_dni(tutors)
+    if not tutors and not tutor_errors:
+        errors["tutor_phone"] = "Agregá un tutor con teléfono o vinculá uno existente."
+    if tutors and not any(t["is_primary"] for t in tutors):
+        tutors[0]["is_primary"] = True
+    # Resolver vínculos y teléfonos antes de escribir cualquier dato compartido.
+    linked = set()
+    for tutor in tutors:
+        if "guardian_id" not in tutor or tutor["guardian_id"] is None:
+            continue
+        gid, prefix = tutor["guardian_id"], tutor["prefix"]
+        adult = db_session.get(Guardian, gid)
+        if adult is None or gid in linked:
+            errors[prefix + "guardian_id"] = "Elegí un tutor existente sin repetirlo."
+            continue
+        linked.add(gid)
+        block = next(b for b in blocks_view if b["prefix"] == prefix)
+        block.update({prefix + "guardian_id": str(gid), prefix + "name": adult.full_name,
+                      prefix + "dni": adult.dni or "",
+                      "has_phone": bool((adult.phone_1 or "").strip() or (adult.phone_2 or "").strip())})
+        if block["has_phone"]:
+            block[prefix + "phone"] = adult.phone_1 or ""
+            block[prefix + "phone_2"] = adult.phone_2 or ""
+        else:
+            number, problem = _link_phone(prefix)
+            if problem:
+                errors[prefix + "phone"] = problem
+            else:
+                tutor["complete_phone"] = number
     duplicates: list[dict] = []
     tutor_matches: list[dict] = []
     if not errors and cleaned.get("dni") and find_dni_owner(db_session, cleaned["dni"]):
@@ -172,7 +201,7 @@ def save_kid(person_id: int):
 @bp.post("/chicos/<int:person_id>/tutores")
 def add_tutor(person_id: int):
     person = _person_or_404(person_id)
-    cleaned, errors = validate_tutor(request.form)
+    cleaned, errors = validate_tutor(request.form, manual=True)
     if cleaned is None and not errors:
         errors = {"tutor_name": "Escribí el nombre del tutor."}
     matches: list[dict] = []
@@ -219,7 +248,7 @@ def add_tutor(person_id: int):
 def save_tutor(person_id: int, guardian_id: int):
     person = _person_or_404(person_id)
     guardian = _guardian_or_404(person, guardian_id)
-    cleaned, errors = validate_tutor(request.form)
+    cleaned, errors = validate_tutor(request.form, manual=True)
     if cleaned is None and not errors:
         errors = {"tutor_name": "El nombre del tutor es obligatorio."}
     if cleaned and not errors and cleaned.get("dni"):
@@ -234,7 +263,7 @@ def save_tutor(person_id: int, guardian_id: int):
                 person_form_values(person),
                 {},
                 tutor_errors=errors,
-                tutor_error_id=guardian_id,
+                tutor_values=_tutor_values(), tutor_error_id=guardian_id,
             ),
             400,
         )
@@ -243,10 +272,18 @@ def save_tutor(person_id: int, guardian_id: int):
     ):
         return _render_edit(person,person_form_values(person),{},
             tutor_errors={"tutor_name":"Confirmá el cambio en todos los legajos vinculados."},
-            tutor_error_id=guardian_id),400
+            tutor_values=_tutor_values(), tutor_error_id=guardian_id),400
     update_link(person, guardian, cleaned)
     _commit()
     return redirect(_edit_url(person.id, "tutor"))
+
+
+def _link_phone(prefix):
+    number = request.form.get(prefix + "phone", "").strip()
+    error = primary_phone_error(number)
+    if not error and request.form.get(prefix + "confirm_phone") != "1":
+        error = "Confirmá que el teléfono se va a completar en todos los legajos de este tutor."
+    return number, error
 
 
 @bp.post("/chicos/<int:person_id>/tutores/vincular")
@@ -254,11 +291,16 @@ def link_tutor(person_id: int):
     person = _person_or_404(person_id)
     raw_id = (request.form.get("guardian_id") or "").strip()
     kinship = (request.form.get("tutor_kinship") or "").strip()
-    if not raw_id.isdigit() or kinship not in dict(KINSHIP_OPTIONS):
+    if not raw_id.isascii() or not raw_id.isdigit() or len(raw_id) > 18 or kinship not in dict(KINSHIP_OPTIONS):
         abort(400)
     guardian = db_session.get(Guardian, int(raw_id))
     if guardian is None or guardian.id in linked_ids(person):
         abort(404)
+    if not ((guardian.phone_1 or "").strip() or (guardian.phone_2 or "").strip()):
+        number, problem = _link_phone("tutor_")
+        if problem:
+            return _render_edit(person, person_form_values(person), {"link_phone": problem}), 400
+        complete_missing_phone(guardian, number)
     add_link(
         db_session,
         person,
@@ -411,6 +453,7 @@ def _render_person(person, values, errors, duplicates, tutor_matches, **extra):
         errors=errors,
         duplicates=duplicates,
         tutor_matches=tutor_matches,
+        today=date.today().isoformat(),
         tutor_blocks=extra.pop("tutor_blocks", None) or [blank_tutor_block()],
         filters=_filters(),
         kinship_options=KINSHIP_OPTIONS,
@@ -549,6 +592,7 @@ def _tutor_values() -> dict[str, str]:
         "tutor_phone_2",
         "tutor_email",
         "tutor_dni",
+        "tutor_primary",
     )
     return {key: request.form.get(key) or "" for key in keys}
 
@@ -579,7 +623,7 @@ def _tutor_dni_matches(tutors: list[dict]) -> list[dict]:
             {
                 "id": owner.id,
                 "full_name": owner.full_name,
-                "phone": owner.phone_1 or "Sin informar",
+                "phone": owner.phone_1 or owner.phone_2 or "Sin informar",
                 "dni": tutor["dni"],
                 "dni_label": format_dni(tutor["dni"]),
                 "reason": "mismo DNI",
@@ -594,6 +638,8 @@ def _attach_tutor(person: Person, tutor: dict) -> None:
         guardian = db_session.get(Guardian, int(guardian_id))
         if guardian is None or guardian.id in linked_ids(person):
             raise LookupError(guardian_id)
+        if tutor.get("complete_phone"):
+            complete_missing_phone(guardian, tutor["complete_phone"])
         add_link(
             db_session,
             person,

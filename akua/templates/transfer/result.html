@@ -4,7 +4,7 @@
 <header class="topbar">
   <a class="back" href="{{ url_for('kids.index') }}">Ver chicos</a>
   <span class="grow"></span>
-  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+  {% with stage=3 %}{% include 'transfer/_steps.html' %}{% endwith %}
 </header>
 <div class="sheet">
   <div class="sheet-inner import-review">

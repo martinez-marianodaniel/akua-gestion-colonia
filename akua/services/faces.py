@@ -32,8 +32,9 @@ _GIRLS = frozenset(
 
 
 def suggest_presentation(first_name: str) -> str:
-    token = fold(first_name or "").strip().split(" ")[0]
-    if not token or token in _BOYS and token in _GIRLS:
+    parts = fold(first_name or "").split()
+    token = parts[0] if parts else ""
+    if not token or (any(t in _BOYS for t in parts) and any(t in _GIRLS for t in parts)):
         return "neutro"
     if token in _BOYS:
         return "chico"

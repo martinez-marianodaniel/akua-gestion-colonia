@@ -28,6 +28,7 @@
     if (!button) return;
     var dark = root.dataset.tema === "oscuro";
     button.textContent = dark ? "Tema claro" : "Tema oscuro";
+    button.title = button.textContent;
     button.setAttribute("aria-pressed", dark ? "true" : "false");
   }
 

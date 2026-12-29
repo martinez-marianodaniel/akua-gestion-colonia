@@ -11,9 +11,9 @@
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if message %}<p class="banner" role="status">{{ message }}</p>{% endif %}
   <p data-result {% if job.busy %}data-busy{% endif %} role="{{ 'alert' if job.error else 'status' }}">{{ job.message }}</p>
-  {% if not connected %}<p class="quiet">Google está desconectado. Conectá tu cuenta o cargá las respuestas desde un archivo CSV.</p>{% endif %}
+  {% if not connected %}<p class="quiet connection-note">{{ icon("inbox",17) }} <strong>Google está desconectado.</strong> Conectá tu cuenta o cargá las respuestas desde un archivo CSV.</p>{% endif %}
   <details class="safe-card settings" id="configurar" {% if error or request.form.get('accion')=='configurar' %}open{% endif %}>
-    <summary>Configurar el formulario o cargar respuestas desde un archivo</summary>
+    <summary>{{ icon("file",17) }} Configurar el formulario o cargar respuestas desde un archivo</summary>
     {% if not official %}<strong>Usá un formulario de prueba y datos ficticios. Seguí los pasos de formularios/GUIA-GOOGLE.md.</strong>{% endif %}
     <div class="safe-grid">
       <form class="setup-fields" method="post" {% if connected %}action="/formularios/google" data-google{% endif %}>
@@ -49,14 +49,14 @@
   {% set states={'preparada':'Preparadas','enviada':'Envío informado','pendiente':'Pendientes','conflicto':'Con conflictos','aplicada':'Incorporadas','conservada':'Sin cambios','descartada':'Descartadas','sustituida':'Sustituidas'} %}
   <section class="safe-card inbox">
     <div class="section-row">
-      <h2>Bandeja</h2>
+      <h2>{{ icon("inbox") }} Bandeja</h2>
       <label><input type="search" placeholder="Nombre o legajo" aria-label="Buscar en la bandeja" data-query></label>
       <label><select data-state aria-label="Estado"><option value="">Todos los estados</option>
       {% for key,label in states.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
     </div>
     <div class="inbox-counts">
       {% for key,label in states.items() if key not in ['descartada','sustituida'] %}
-      <button class="btn btn-small" data-filter="{{ key }}">{{ label }} · {{ (items|selectattr('conflict')|list|length) if key=='conflicto' else (items|selectattr('state','equalto',key)|list|length) }}</button>
+      <button class="btn btn-small" data-filter="{{ key }}">{{ label }} <span>{{ (items|selectattr('conflict')|list|length) if key=='conflicto' else (items|selectattr('state','equalto',key)|list|length) }}</span></button>
       {% endfor %}
     </div>
     <div>
@@ -71,7 +71,8 @@
       </div>
     </div>
     {% endfor %}
-    <p class="quiet" data-empty {% if items %}hidden{% endif %}>Sin invitaciones ni respuestas para mostrar.</p>
+    <p class="quiet" data-empty {% if items %}hidden{% endif %}>{{ icon("inbox",29) }}<strong>Sin invitaciones ni respuestas para mostrar.</strong>
+      {% if items %}Probá otro nombre o elegí Todos los estados.{% else %}Las respuestas que cargues desde un CSV o consultes en Google aparecerán acá.{% endif %}</p>
     </div>
   </section>
 </main>{% endblock %}

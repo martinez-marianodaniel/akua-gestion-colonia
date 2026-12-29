@@ -5,7 +5,6 @@
   {% if selected %}<a class="back" href="{{ link(cuenta=none) }}">Volver a la tabla</a>{% endif %}
   <a class="back" href="{{ back }}">{{ back_title }}</a>
   <span class="grow"></span>
-  <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
 </header>
 <div class="sheet"><div class="sheet-inner import-review finance">
   {% if error %}<p class="warn-box" role="alert">No se guardaron cambios. {{ error }}</p>
@@ -90,7 +89,8 @@
     {% else %}<p>Sin inscripción confirmada. Revisá los datos originales antes de registrar pagos.</p>
     {% if selected[0].status == 'sin_inscripcion' %}<a class="btn btn-primary" href="{{ url_for('transfer.preview', batch_id=selected[0].row.batch_id, vista='revision') }}">Completar inscripción desde el Excel</a>{% endif %}{% endif %}
   </section>
-  <form method="post" class="import-review" data-account-review>
+  <p class="hint" role="status" data-finance-loading>Preparando las decisiones de esta cuenta…</p>
+  <form method="post" class="import-review" data-account-review hidden>
     {% if request.method == "POST" %}<span hidden data-posted></span>{% endif %}
     <p class="warn-box" hidden data-pending role="alert">Tenés decisiones sin guardar. Revisalas y usá Guardar decisiones antes de salir.
       <button type="reset" class="btn btn-small">Descartar cambios sin guardar</button>
@@ -109,7 +109,7 @@
         </div>
         {% if item.status == 'pendiente' %}
         <label class="field">Decisión
-          <select name="usar-{{ id }}" data-use>
+          <select name="usar-{{ id }}" data-use disabled>
             <option value="">Pendiente de revisión</option>
             <option value="acuerdo" {% if request.form.get('usar-' ~ id) == 'acuerdo' %}selected{% endif %}>Precio acordado</option>
             <option value="cobro" {% if request.form.get('usar-' ~ id) == 'cobro' %}selected{% endif %}>Pago recibido</option>

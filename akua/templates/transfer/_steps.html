@@ -1,0 +1,5 @@
+<ol class="import-path" aria-label="Etapas de la importación">
+  {% for name in ('Archivo','Revisión','Resultado') %}
+  <li {% if loop.index == stage %}aria-current="step"{% endif %}><span>{{ loop.index }}</span>{{ name }}</li>
+  {% endfor %}
+</ol>

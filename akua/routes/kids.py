@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from datetime import date
 from sqlalchemy import select, text
-from akua.models import AgeGroup, Person
+from akua.models import AgeGroup, Guardian, Person, PersonGuardian
+from akua.services import invitations
 from akua.services.inscriptions import suggest_group
 from akua.services.responses import digest
-from flask import Blueprint, abort, redirect, render_template, request, url_for
+from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 
 from akua.extensions import db_session
+from akua.services.labels import METHOD_OPTIONS
 from akua.services.legajo import load_kid
 from akua.services.payments import blank_payment_form, chosen_enrollment_id
 from akua.services.roster import build_roster, current_filters, focus_enrollments, hint_for_person
@@ -105,6 +107,7 @@ def present_legajo(
         kid=kid,
         filters=filters,
         cuenta_id=chosen,
+        methods=METHOD_OPTIONS,
         payment_form=payment_form,
         payment_errors=payment_errors or {},
         void_form=void_form,
@@ -124,6 +127,24 @@ def panel(person_id: int):
     focus_enrollments(kid, filters)
     kid.match_hint = hint_for_person(db_session, person_id, filters.q)
     return render_template("kids/_panel.html", kid=kid, filters=filters)
+
+
+@bp.post("/chicos/<int:person_id>/tutores/<int:guardian_id>/contactar")
+def contact(person_id, guardian_id):
+    guardian = db_session.scalar(
+        select(Guardian).join(PersonGuardian).where(
+            PersonGuardian.person_id == person_id, Guardian.id == guardian_id
+        )
+    )
+    if not guardian:
+        return jsonify(error="El tutor ya no está vinculado. Actualizá la vista."), 404
+    try:
+        link = invitations.direct_url(guardian, request.form.get("campo"), request.form.get("destino"))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 409
+    if not invitations.open_external(link):
+        return jsonify(error="No se pudo abrir el navegador externo. Probá de nuevo."), 503
+    return jsonify(opened=True)
 
 
 def group_alerts(person_id):

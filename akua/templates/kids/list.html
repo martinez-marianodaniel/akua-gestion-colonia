@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Chicos · AKUA{% endblock %}
 {% block workspace %}
-<form class="finder" method="get" action="{{ url_for('kids.index') }}" role="search">
+{% set starting = not roster.total and not filters.active %}
+<form class="finder{% if starting %} onboarding{% endif %}" method="get" action="{{ url_for('kids.index') }}" role="search">
+  {% if not starting %}
   <header class="topbar">
+    <h1 id="titulo-chicos">Chicos</h1>
     <div class="search">
       <div class="group-switch search-mode" role="group" aria-label="Dónde buscar">
         <a class="chip{% if filters.buscar == 'chicos' %} is-on{% endif %}" href="{{ url_for('kids.index', **filters.query(buscar='chicos', pagina=1)) }}" {% if filters.buscar == 'chicos' %}aria-current="true"{% endif %}>Chicos</a>
@@ -13,28 +16,39 @@
       <label class="sr-only" for="q">{% if filters.buscar == 'tutores' %}Buscar tutor por nombre, DNI, teléfono o correo{% elif filters.buscar == 'todos' %}Buscar chico o tutor{% else %}Buscar chico por nombre, apellido, DNI o legajo{% endif %}</label>
       <input id="q" name="q" type="search" value="{{ filters.q }}" placeholder="{% if filters.buscar == 'tutores' %}Nombre, DNI, teléfono o correo del tutor{% elif filters.buscar == 'todos' %}Chico o tutor{% else %}Nombre, apellido, DNI o legajo{% endif %}" autocomplete="off" enterkeyhint="search" aria-describedby="buscar-ayuda">
       <p id="buscar-ayuda" class="sr-only">{% if filters.buscar == 'tutores' %}Busca tutores y muestra los legajos vinculados.{% elif filters.buscar == 'todos' %}Busca en chicos y tutores. Primero muestra los resultados que coinciden con los datos del chico.{% else %}Busca por nombre, apellido, DNI o número de legajo.{% endif %} Presioná / para buscar.</p>
-      <button class="btn btn-primary" type="submit">Buscar</button>
+      <button class="btn" type="submit">{{ icon("search") }}Buscar</button>
     </div>
     <div class="top-actions">
-      <a class="btn btn-primary" href="{{ url_for('records.new_kid', **filters.query()) }}">Nuevo chico</a>
       {% if demo_mode %}<span class="pill">Datos de demostración</span>{% endif %}
-      <button class="tema" type="button" id="tema" aria-pressed="false">Tema oscuro</button>
+      <a class="btn btn-primary" href="{{ url_for('records.new_kid', **filters.query()) }}">{{ icon("plus") }}Nuevo chico</a>
+
     </div>
   </header>
+  {% endif %}
   <div class="split">
     <section class="roster" aria-labelledby="titulo-chicos">
+      {% if not starting %}
       <div class="roster-head">
-        <div>
-          <h1 id="titulo-chicos">Chicos</h1>
-          <p class="hint">Clic para la vista rápida. Enter abre el legajo.</p>
-        </div>
-        <p class="count">{{ roster.total_label }}</p>
-      </div>
-      <div class="group-switch" role="group" aria-label="Grupo de edad">
+      <p class="count">{{ roster.total_label }}</p>
+      <div class="group-switch ages" role="group" aria-label="Grupo de edad">
         <a class="chip{% if not filters.grupo %} is-on{% endif %}" href="{{ url_for('kids.index', **filters.query(grupo='', pagina=1)) }}" {% if not filters.grupo %}aria-current="true"{% endif %}>Todos</a>
         {% for code, label in roster.groups %}
         <a class="chip{% if filters.grupo == code %} is-on{% endif %}" href="{{ url_for('kids.index', **filters.query(grupo=code, pagina=1)) }}" {% if filters.grupo == code %}aria-current="true"{% endif %}>{{ label }}</a>
         {% endfor %}
+      </div>
+      <div class="tools">
+        {% if filters.situacion == "baja" %}
+        <a class="btn remove-filter" href="{{ url_for('kids.index', **filters.query(situacion='', pagina=1)) }}">Ver activos</a>
+        {% else %}
+        <a class="btn" href="{{ url_for('kids.index', **filters.query(situacion='baja', pagina=1)) }}">Ver dados de baja</a>
+        {% endif %}
+        {% if filters.situacion == "incompleto" %}
+        <a class="btn remove-filter" href="{{ url_for('kids.index', **filters.query(situacion='', pagina=1)) }}">Ver todos</a>
+        {% else %}
+        <a class="btn" href="{{ url_for('kids.index', **filters.query(situacion='incompleto', pagina=1)) }}">Ver sin DNI</a>
+        {% endif %}
+        <a class="btn" href="{{ url_for('transfer.export_book', **filters.query()) }}">{{ icon("down",16) }}Exportar esta lista</a>
+      </div>
       </div>
       <input type="hidden" name="grupo" value="{{ filters.grupo }}">
       {% if filters.situacion %}<input type="hidden" name="situacion" value="{{ filters.situacion }}">{% endif %}
@@ -71,35 +85,27 @@
             {% endfor %}
           </select>
         </label>
-        {% if filters.situacion == "baja" %}
-        <a class="btn" href="{{ url_for('kids.index', **filters.query(situacion='', pagina=1)) }}">Ver activos</a>
-        {% else %}
-        <a class="btn" href="{{ url_for('kids.index', **filters.query(situacion='baja', pagina=1)) }}">Ver dados de baja</a>
-        {% endif %}
-        {% if filters.situacion == "incompleto" %}
-        <a class="btn" href="{{ url_for('kids.index', **filters.query(situacion='', pagina=1)) }}">Ver todos</a>
-        {% else %}
-        <a class="btn" href="{{ url_for('kids.index', **filters.query(situacion='incompleto', pagina=1)) }}">Ver sin DNI</a>
-        {% endif %}
-        <a class="btn" href="{{ url_for('transfer.export_book', **filters.query()) }}">Exportar esta lista</a>
         {% if filters.active and roster.total %}
         <a class="btn" href="{{ url_for('kids.index') }}">Limpiar</a>
         {% elif not filters.active %}
         <span class="btn is-disabled">Limpiar</span>
         {% endif %}
       </div>
+      {% endif %}
       {% if roster.total == 0 %}
       <div class="empty">
         {% if filters.active %}
         <p>Ningún chico coincide con la búsqueda.</p>
         <a class="btn btn-primary" href="{{ url_for('kids.index') }}">Limpiar filtros</a>
         {% else %}
-        <h2>Todavía no hay chicos registrados.</h2>
+        <div class="empty-art">{% include "_pool.html" %}</div>
+        <div class="first-options"><p class="season-label">{{ icon("wave",22) }} {{ season_label }}</p>
+        <h1 id="titulo-chicos">Todavía no hay chicos registrados.</h1>
         <p>Podés importar el Excel que usa actualmente el club, o cargar un chico a mano.</p>
         <p class="form-actions">
-          <a class="btn btn-primary" href="{{ url_for('transfer.index') }}">Importar Excel</a>
-          <a class="btn" href="{{ url_for('records.new_kid') }}">Nuevo chico</a>
-        </p>
+          <a class="btn btn-primary" href="{{ url_for('transfer.index') }}">{{ icon("up") }}Importar Excel</a>
+          <a class="btn" href="{{ url_for('records.new_kid') }}">{{ icon("plus") }}Nuevo chico</a>
+        </p></div>
         {% endif %}
       </div>
       {% else %}
@@ -108,7 +114,7 @@
         <span>Nombre</span>
         <span>Grupo</span>
         <span>Período y turno</span>
-        <span>Estado</span>
+        <span>Pago</span><span>Ficha médica</span>
       </div>
       <div class="list-scroll" id="listado">
         {% for row in roster.rows %}
@@ -122,7 +128,7 @@
             {% include "kids/_no_photo.html" %}
             {% endif %}
             <span class="who">
-              <span class="name">{{ row.display_name }}</span>
+              <span class="name" title="{{ row.display_name }}">{{ row.display_name }}</span>
               <span class="dni">{{ row.dni_label }}</span>
               {% if row.match_hint %}<span class="match-hint">{{ row.match_hint }}</span>{% endif %}
             </span>
@@ -137,7 +143,8 @@
               {% for badge in row.payment_badges %}
               <span class="badge badge-{{ badge.code }}">{{ badge.label }}</span>
               {% endfor %}
-              <span class="badge badge-{{ 'recibida' if row.medical_badge.code=='recibida' else 'no_entregada' }}">{{ 'Ficha recibida' if row.medical_badge.code=='recibida' else 'Firma pendiente' }}</span>
+            </span>
+            <span class="signature"><span class="badge badge-{{ 'recibida' if row.medical_badge.code=='recibida' else 'no_entregada' }}">{{ 'Ficha recibida' if row.medical_badge.code=='recibida' else 'Firma pendiente' }}</span>
             </span>
           </a>
         </article>
@@ -145,6 +152,7 @@
       </div>
       <nav class="pager" aria-label="Paginación">
         <p>Mostrando {{ roster.start }}–{{ roster.end }} de {{ roster.total }}</p>
+        <p class="hint">Clic para la vista rápida. Enter abre el legajo.</p>
         <div class="pager-actions">
           {% if roster.page > 1 %}
           <a class="btn" href="{{ url_for('kids.index', **filters.query(pagina=roster.page - 1)) }}">Anterior</a>
@@ -161,6 +169,7 @@
       </nav>
       {% endif %}
     </section>
+    {% if not starting %}
     <aside class="preview" id="vista-rapida" aria-label="Vista rápida">
       {% if roster.selected %}
         {% with kid=roster.selected %}
@@ -174,6 +183,7 @@
         {% endif %}
       {% endif %}
     </aside>
+    {% endif %}
   </div>
 </form>
 {% endblock %}

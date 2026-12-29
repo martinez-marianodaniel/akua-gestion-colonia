@@ -9,7 +9,7 @@ import threading
 import time
 import webbrowser
 
-from waitress import serve
+from waitress import create_server, serve
 
 from akua import __version__, create_app
 from akua.config import assert_loopback, load_settings
@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         if sid:
             form_settings(settings.data_dir,sid)
     if "--ventana" in args:
-        return _window(app, host, settings.port)
+        return _window(app, host, 0)
     return _serve(app, host, settings.port, open_browser="--abrir" in args)
 
 
@@ -83,29 +83,27 @@ def _window(app, host: str, port: int) -> int:
     except ImportError:
         _console("PyWebView no está instalado. Usá: python -m akua --abrir")
         return 1
-    if not _port_free(host, port):
-        _console(_busy_port(port))
-        return 1
-    thread = threading.Thread(
-        target=lambda: serve(app, host=host, port=port, threads=4, ident="akua"),
-        name="akua-http",
-        daemon=True,
-    )
+    # Reservar el socket antes de abrir WebView2. El puerto 0 deja que Windows
+    # asigne uno libre, incluso si se están revisando otras ediciones de AKUA.
+    server = create_server(app, host=host, port=port, threads=4, ident="akua", asyncore_loop_timeout=0.25)
+    thread = threading.Thread(target=server.run, name="akua-http", daemon=True)
     thread.start()
-    if not _wait(host, port):
-        _console("El servidor no respondió.")
-        return 1
-    webview.settings["ALLOW_DOWNLOADS"] = True
-    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
-    app.extensions["desktop"] = webview.create_window(
-        "AKUA Gestión de Colonia",
-        f"http://{host}:{port}/",
-        width=1366,
-        height=768,
-        min_size=(1024, 700),
-    )
-    webview.start()
-    return 0
+    try:
+        webview.settings["ALLOW_DOWNLOADS"] = True
+        webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
+        app.extensions["desktop"] = webview.create_window(
+            f"AKUA Gestión de Colonia · {__version__}",
+            f"http://{host}:{server.effective_port}/",
+            width=1366,
+            height=768,
+            min_size=(1024, 700),
+        )
+        webview.start(gui="edgechromium")
+        return 0
+    finally:
+        server.close()
+        server.task_dispatcher.shutdown(cancel_pending=False, timeout=10)
+        thread.join(timeout=2)
 
 
 def _busy_port(port: int) -> str:

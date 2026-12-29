@@ -6,11 +6,11 @@
 <ul class="tutor-results">
   {% for adult in adults %}
   <li>
-    <button type="button" data-usar-tutor data-id="{{ adult.id }}" data-name="{{ adult.full_name }}" data-dni="{{ adult.dni or '' }}">
+    <button type="button" data-usar-tutor data-phone="{{ adult.phone_1 or '' }}" data-phone-alt="{{ adult.phone_2 or '' }}" data-id="{{ adult.id }}" data-name="{{ adult.full_name }}" data-dni="{{ adult.dni or '' }}">
       Usar
     </button>
     <strong>{{ adult.full_name }}</strong>
-    <span class="quiet">{{ adult.phone_1 or "Sin teléfono" }}{% if adult.dni %} · {{ adult.dni }}{% endif %}</span>
+    <span class="quiet">{{ [adult.phone_1, adult.phone_2]|select|join(" · ") or "Sin teléfono" }}{% if adult.dni %} · {{ adult.dni }}{% endif %}</span>
   </li>
   {% endfor %}
 </ul>

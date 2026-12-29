@@ -3,8 +3,9 @@
 {% if health.reception_review %}<p class="note">{{ health.reception_review }}</p>{% endif %}
 {% if received %}
 <div class="card signature-summary"><strong>Documento firmado recibido · {{ health.values.recorded_label }}</strong>
-<p>{{ health.values.reception_kind_label }} · Firmante
-{% for adult in kid.guardians if adult.id|string==health.values.signer_id %}{{ adult.full_name }}{% else %}sin informar{% endfor %}</p>
+<p>{% set signer = kid.guardians|selectattr("id","equalto",health.values.signer_id|int)|first %}
+{% if health.values.reception_kind_label == "Sin informar" and not signer %}Medio y firmante sin informar{% else %}
+{{ health.values.reception_kind_label }} · Firmante {{ signer.full_name if signer else 'sin informar' }}{% endif %}</p>
 {% if health.values.support_document_id %}
 <a class="btn btn-small" href="{{ url_for('clinic.show_document', person_id=kid.id, document_id=health.values.support_document_id) }}" target="_blank" rel="noopener">Ver documento asociado</a>{% endif %}
 </div>
